@@ -1,0 +1,12 @@
+Robert Blattberg and Steven Hoch noted that, in a changing environment, it is not clear that **consistency** is always a **virtue** and that one of the advantages of human judgment is the ability to **detect** change.
+Robert Blattberg와 Steven Hoch는 변화하는 환경에서 일관성이 항상 장점인지가 분명하지 않다는 것과 인간이 판단하는 것의 이점 중 하나는 변화를 감지하는 능력이라는 것에 주목했다.
+Thus, in changing environments, it might be **advantageous** to combine human judgment and **statistical** models.
+따라서 변화하는 환경에서는 인간의 판단과 통계 모델들을 결합하는 것이 유리할 수 있다.
+Blattberg and Hoch examined this possibility by having supermarket managers **forecast** **demand** for certain products and then creating a **composite** **forecast** by averaging these judgments with the **forecasts** of **statistical** models based on past data.
+Blattberg와 Hoch는 슈퍼마켓 관리자들에게 특정한 제품에 대한 수요를 예측하게 한 다음, 이 판단을 지난 데이터에 근거한 통계 모델의 예측과 평균을 내어 종합적인 예측을 생성해 봄으로써 이러한 가능성을 조사했다.
+The logic was that **statistical** models assume stable conditions and therefore cannot **account for** the effects on **demand** of **novel** events such as actions taken by competitors or the introduction of new products.
+(그들의) 논리는 통계 모델들은 변동이 없는 조건을 가정하기 때문에 경쟁자들에 의해 취해진 행동이나 신제품의 도입과 같은 새로운 사건이 수요에 미치는 영향을 설명할 수 없다는 것이었다.
+Humans, however, can **incorporate** these **novel** factors in their judgments.
+그러나 인간은 이러한 새로운 요인들을 자신들의 판단에서 통합할 수 있다.
+The **composite** — or average of human judgments and **statistical** models — proved to be more **accurate** than either the **statistical** models or the managers working alone.
+종합된 것, 즉 인간의 판단과 통계 모델의 평균이 통계 모델이나 관리자들이 단독으로 처리하는 것보다 더 정확하다는 것이 증명되었다.

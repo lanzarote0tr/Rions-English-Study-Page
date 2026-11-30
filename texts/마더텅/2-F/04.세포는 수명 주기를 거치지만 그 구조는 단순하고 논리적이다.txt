@@ -1,0 +1,18 @@
+Like whole individuals, cells have a **life span**.
+개체 전체와 마찬가지로 세포에도 수명이 있다.
+During their life cycle (cell cycle), cell size, shape, and **metabolic** activities can change **dramatically**.
+생애 주기(세포 주기) 동안 세포의 크기, 모양, 물질대사 활동은 극적으로 변할 수 있다.
+A cell is “born” as a twin when its mother cell **divides**, producing two daughter cells.
+모세포가 분열하여 두 딸세포를 만들어 낼 때 세포는 쌍둥이로 태어난다.
+Each daughter cell is smaller than the mother cell, and except for unusual cases, each grows until it becomes as large as the mother cell was.
+각 딸세포는 모세포보다 작고, 예외적인 경우를 제외하면 각각 모세포가 원래 지녔던 크기만큼 자란다.
+During this time, the cell **absorbs** water, sugars, amino acids, and other **nutrients** and **assembles** them into new, living protoplasm.
+이 기간에 세포는 물, 당, 아미노산과 다른 영양소를 흡수하고 그것들을 조립하여 새로운 살아 있는 원형질을 만든다.
+After the cell has grown to the proper size, its **metabolism** shifts as it either prepares to **divide** or **matures** and **differentiates** into a **specialized** cell.
+세포가 적절한 크기로 자란 뒤에는 분열을 준비하거나 성숙하여 특수한 세포로 분화하면서 물질대사가 변화한다.
+Both growth and development require a complex and **dynamic** set of interactions involving all cell parts.
+성장과 발달 모두 모든 세포 부분이 관여하는 복잡하고 역동적인 일련의 상호작용을 필요로 한다.
+That cell **metabolism** and structure should be complex would not be surprising, but actually, they are rather simple and logical.
+세포의 물질대사와 구조가 복잡하다 해도 놀랍지 않겠지만, 실제로 그것들은 상당히 단순하고 논리적이다.
+Even the most complex cell has only a small number of parts, each **responsible for** a **distinct**, well-defined aspect of cell life.
+가장 복잡한 세포조차도 소수의 부분만 가지고 있으며, 각 부분은 세포 생명의 뚜렷하고 명확하게 규정된 한 측면을 담당한다.
