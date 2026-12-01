@@ -42,10 +42,16 @@ body.page-study {
     overflow: visible;
 }
 
+/* The bars slide in and out of the screen edge; they never fade. */
 .page-study #page-root.study-enter .app-header,
 .page-study.select-launching .app-header {
-    opacity: 0;
-    transform: translateY(-12px);
+    transform: translateY(-100%);
+}
+
+/* Leaving swaps pages after --motion-ui, so the exit slide must finish within it. */
+.page-study.select-launching .app-header,
+.page-study.select-launching .controls {
+    transition-duration: var(--motion-ui);
 }
 
 .study-header-actions {
@@ -349,20 +355,6 @@ body.korean-visible .study-content-row {
     opacity: 1;
     transform: translateX(0);
     transition: opacity var(--motion-fast) ease, transform var(--motion-slow) var(--motion-ease);
-    -ms-overflow-style: none;
-    scrollbar-width: thin;
-    scrollbar-color: var(--border-color) transparent;
-}
-
-.text-display::-webkit-scrollbar,
-.korean-widget::-webkit-scrollbar {
-    width: 6px;
-}
-
-.text-display::-webkit-scrollbar-thumb,
-.korean-widget::-webkit-scrollbar-thumb {
-    border-radius: 99px;
-    background: var(--border-color);
 }
 
 .page-study #page-root.mode-exit-forward .text-display,
@@ -688,8 +680,7 @@ body.line-mode-active .text-display.line-translation-display {
 
 .page-study #page-root.study-enter .controls,
 .page-study.select-launching .controls {
-    opacity: 0;
-    transform: translateY(12px);
+    transform: translateY(100%);
 }
 
 .navigation-buttons {
@@ -1135,9 +1126,6 @@ body.study-fullscreen-active .fullscreen-toggle {
     pointer-events: none;
     transform: translateX(20px);
     transition: opacity var(--motion-fast) ease, transform var(--motion-ui) var(--motion-ease), visibility 0s linear var(--motion-ui), padding var(--motion-ui) var(--motion-ease);
-    -ms-overflow-style: none;
-    scrollbar-width: thin;
-    scrollbar-color: var(--border-color) transparent;
 }
 
 body.korean-visible .korean-widget {

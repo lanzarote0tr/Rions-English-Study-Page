@@ -26,7 +26,6 @@ STATIC_ASSET_FILES = (
     "js/annotations.js",
     "js/study.js",
     "js/navigation.js",
-    "img/rion.png",
     "img/favicon.ico",
     "img/icon-192.png",
     "img/apple-touch-icon.png",

@@ -8,7 +8,18 @@
     <div id="page-root" data-current-path="{{ browse["current_path"] }}">
         <div class="page-shell">
             <header class="app-header title-wrapper">
-                <h2 class="app-header-title site-title">{{ site_name }}</h2>
+                <div class="site-brand">
+                    <div class="profile-container">
+                        <button type="button" class="profile-button" id="profilePic" aria-label="개발자 정보" aria-expanded="false" aria-controls="profileInfo">
+                            <img src="{{ static_asset('img/icon-192.png') }}" alt="" class="profile-pic">
+                        </button>
+                        <div class="profile-info" id="profileInfo">
+                            <span class="bold">Developed by 김리온(2-5), Gemini 3, Codex 5.4, Opus 5.5</span><br>
+                            <span class="bold">Donate:</span> 7777-02-8261429 카카오뱅크
+                        </div>
+                    </div>
+                    <h2 class="app-header-title site-title">{{ site_name }}</h2>
+                </div>
             </header>
             <div class="select-container">
                 <div class="content-wrapper">
@@ -112,40 +123,27 @@ The repair work will end next Friday.
                             {% if browse["items"] %}
                                 {% for item in browse["items"] %}
                                 <li>
-                                    {% if item["type"] == "folder" %}
-                                    <div class="folder-item-container">
-                                        <a class="item-link folder-item" href="{{ url_for('select_page', subdirectory=item["path"]) }}">
-                                            <span>{{ icon("folder") }}</span> {{ item["name"] }}
+                                    <div class="list-row">
+                                        {% if item["type"] == "folder" %}
+                                        <a class="item-link" href="{{ url_for('select_page', subdirectory=item["path"]) }}">
+                                            <span class="item-icon">{{ icon("folder") }}</span>
+                                        {% else %}
+                                        <a class="item-link study-button" href="{{ url_for('study_page', text_path=item["path"]) }}">
+                                            <span class="item-icon">{{ icon("book-open") }}</span>
+                                        {% endif %}
+                                            <span class="item-name">{{ item["name"] }}</span>
+                                            <span class="item-chevron">{{ icon("chevron-right") }}</span>
                                         </a>
                                     </div>
-                                    {% else %}
-                                    <div class="file-item-container">
-                                        <div class="file-title">{{ item["name"] }}</div>
-                                        <div class="file-actions">
-                                            <a class="btn btn-primary action-button study-button" href="{{ url_for('study_page', text_path=item["path"]) }}">
-                                                {{ icon("book-open") }}공부
-                                            </a>
-                                        </div>
-                                    </div>
-                                    {% endif %}
                                 </li>
                                 {% endfor %}
                             {% else %}
                             <li class="empty-folder-item">
-                                <div class="file-item-container">
-                                    <div class="file-title">현재 폴더에 텍스트가 없습니다.</div>
-                                </div>
+                                <div class="list-row list-row-empty">현재 폴더에 텍스트가 없습니다.</div>
                             </li>
                             {% endif %}
                         </ul>
                     </div>
-                </div>
-            </div>
-            <div class="profile-container floating-profile">
-                <img src="{{ static_asset('img/rion.png') }}" alt="Profile" class="profile-pic" id="profilePic">
-                <div class="profile-info" id="profileInfo">
-                    <span class="bold">Developed by 김리온(2-5), Gemini 3, Codex 5.4, Opus 5.5</span><br>
-                    <span class="bold">Donate:</span> 7777-02-8261429 카카오뱅크
                 </div>
             </div>
         </div>

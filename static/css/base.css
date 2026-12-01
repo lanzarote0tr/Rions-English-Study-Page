@@ -1,6 +1,4 @@
 :root {
-    --folder-bg: var(--surface-color);
-    --folder-text: var(--text-color);
     --correct-color: var(--text-color);
     --app-header-min-height: 68px;
     --app-header-padding-y: 14px;
@@ -87,6 +85,15 @@
 html,
 body {
     min-height: 100%;
+}
+
+/* Scrollbars are hidden everywhere; wheel, touch and keyboard scrolling still work. */
+* {
+    scrollbar-width: none;
+}
+
+*::-webkit-scrollbar {
+    display: none;
 }
 
 html {

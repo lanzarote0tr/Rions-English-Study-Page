@@ -38,30 +38,24 @@
             }
         }
 
-        const folderHtml = localFolders.map((folder) => `
+        const row = (type, href, name, path) => `
             <li class="local-item">
-                <div class="folder-item-container">
-                    <a class="item-link folder-item" href="/select/${encodePath(folder.path)}">
-                        <span>${core.icon("folder")}</span> ${escapeHtml(folder.name)}
+                <div class="list-row">
+                    <a class="item-link${type === "text" ? " study-button" : ""}" href="${href}">
+                        <span class="item-icon">${core.icon(type === "text" ? "book-open" : "folder")}</span>
+                        <span class="item-name">${escapeHtml(name)}</span>
+                        <span class="item-chevron">${core.icon("chevron-right")}</span>
                     </a>
-                    <button type="button" class="delete-local-button" data-local-delete="folder" data-local-path="${escapeHtml(folder.path)}" aria-label="${escapeHtml(folder.name)} 삭제">${core.icon("trash")}삭제</button>
+                    <button type="button" class="delete-local-button" data-local-delete="${type}" data-local-path="${escapeHtml(path)}" aria-label="${escapeHtml(name)} 삭제">${core.icon("trash")}삭제</button>
                 </div>
             </li>
-        `).join("");
-
-        const textHtml = localTexts.map((text) => `
-            <li class="local-item">
-                <div class="file-item-container local-file-item">
-                    <div class="file-title">${escapeHtml(text.name)}</div>
-                    <div class="file-actions">
-                        <a class="btn btn-primary action-button study-button" href="/study/${localTextPrefix}${encodePath(text.path)}">
-                            ${core.icon("book-open")}공부
-                        </a>
-                        <button type="button" class="delete-local-button" data-local-delete="text" data-local-path="${escapeHtml(text.path)}" aria-label="${escapeHtml(text.name)} 삭제">${core.icon("trash")}삭제</button>
-                    </div>
-                </div>
-            </li>
-        `).join("");
+        `;
+        const folderHtml = localFolders
+            .map((folder) => row("folder", `/select/${encodePath(folder.path)}`, folder.name, folder.path))
+            .join("");
+        const textHtml = localTexts
+            .map((text) => row("text", `/study/${localTextPrefix}${encodePath(text.path)}`, text.name, text.path))
+            .join("");
 
         list.insertAdjacentHTML("beforeend", `${folderHtml}${textHtml}`);
     }
@@ -127,14 +121,19 @@
                 }),
             } : null;
 
+            function setProfileOpen(open) {
+                profileInfo.classList.toggle("show", open);
+                profilePic.setAttribute("aria-expanded", String(open));
+            }
+
             function toggleProfile(event) {
                 event.stopPropagation();
-                profileInfo.classList.toggle("show");
+                setProfileOpen(!profileInfo.classList.contains("show"));
             }
 
             function closeProfile(event) {
                 if (!profileInfo.contains(event.target) && !profilePic.contains(event.target)) {
-                    profileInfo.classList.remove("show");
+                    setProfileOpen(false);
                 }
             }
 

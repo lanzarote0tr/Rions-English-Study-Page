@@ -31,6 +31,13 @@ body.page-select {
     margin: 0;
 }
 
+.site-brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+}
+
 .site-title {
     position: relative;
     justify-self: start;
@@ -160,11 +167,6 @@ body.page-select {
     overflow-x: auto;
     color: var(--text-color-light);
     white-space: nowrap;
-    scrollbar-width: none;
-}
-
-.breadcrumbs::-webkit-scrollbar {
-    display: none;
 }
 
 .breadcrumbs a {
@@ -299,141 +301,126 @@ body.page-select {
 }
 
 .file-list {
+    --list-fade-top: 24px;
+    --list-fade-bottom: 32px;
     flex: 1 1 auto;
     min-height: 0;
-    padding-top: 24px;
-    padding-bottom: 90px;
+    padding-top: var(--list-fade-top);
+    padding-bottom: var(--list-fade-bottom);
     overflow-y: auto;
-    -ms-overflow-style: none;
-    scrollbar-width: thin;
-    scrollbar-color: var(--border-color) transparent;
-}
-
-.file-list::-webkit-scrollbar {
-    width: 6px;
-}
-
-.file-list::-webkit-scrollbar-thumb {
-    border-radius: 99px;
-    background: var(--border-color);
+    /* Rows fade out at the scroll edges, like 한줄 해석. The fade spans exactly the padding, so nothing fades at rest. */
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0, black var(--list-fade-top), black calc(100% - var(--list-fade-bottom)), transparent 100%);
+    mask-image: linear-gradient(to bottom, transparent 0, black var(--list-fade-top), black calc(100% - var(--list-fade-bottom)), transparent 100%);
 }
 
 .file-list ul {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(235px, 1fr));
-    align-items: stretch;
-    gap: 14px;
+    display: flex;
+    flex-direction: column;
     margin: 0;
     padding: 0;
     list-style: none;
 }
 
 .file-list li {
+    position: relative;
     display: flex;
     min-width: 0;
     margin: 0;
     transition: opacity var(--motion-ui) ease, transform var(--motion-ui) var(--motion-ease);
 }
 
-.folder-item-container,
-.file-item-container {
-    width: 100%;
-    min-height: 136px;
-    padding: 20px;
-    border: 1px solid var(--border-color);
-    border-radius: 8px;
-    background: var(--surface-soft);
-    transition: background-color var(--motion-fast) ease, transform var(--motion-fast) var(--motion-ease);
+/* The separator is its own layer so it can fade while the selected row scales. */
+.file-list li::after {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    height: 1px;
+    background: var(--border-color);
+    content: "";
+    transition: opacity var(--motion-ui) ease;
 }
 
-.folder-item-container {
+.list-row {
     display: flex;
     align-items: center;
-    background: var(--folder-bg);
+    gap: 8px;
+    width: 100%;
+    min-width: 0;
+    margin: 4px 0;
+    padding: 0 8px;
+    border-radius: 10px;
+    transition: background-color var(--motion-fast) ease, transform var(--motion-ui) var(--motion-ease);
 }
 
 @media (hover: hover) {
-    .folder-item-container:hover,
-    .file-item-container:hover {
+    .list-row:not(.list-row-empty):hover {
         background: var(--surface-muted);
     }
 }
 
-.folder-item-container:active {
-    transform: scale(0.985);
+.list-row-empty {
+    justify-content: center;
+    min-height: 100px;
+    color: var(--text-color-light);
 }
 
 /* Personal items fade out before the list crossfades to its new state. */
 .file-list li.is-removing {
     opacity: 0;
-    transform: scale(0.96);
+    transform: translateX(-8px);
     transition-duration: var(--motion-fast);
 }
 
 .item-link {
     display: flex;
+    flex: 1 1 auto;
     align-items: center;
-    gap: 12px;
-    width: 100%;
-    min-height: 100%;
+    gap: 14px;
+    min-width: 0;
+    padding: 12px 4px;
     color: var(--text-color);
-    font-size: 1rem;
-    font-weight: 650;
+    font-size: 0.96rem;
+    font-weight: 600;
     line-height: 1.45;
     text-decoration: none;
     word-break: keep-all;
     overflow-wrap: anywhere;
 }
 
-.item-link > span {
+.item-icon {
     display: grid;
-    flex: 0 0 38px;
-    width: 38px;
-    height: 38px;
+    flex: none;
+    width: 34px;
+    height: 34px;
     place-items: center;
-    border-radius: 12px;
-    background: color-mix(in srgb, var(--surface-color) 52%, transparent);
-    font-size: 1rem;
+    border-radius: 10px;
+    background: var(--surface-muted);
 }
 
-.item-link > span .icon {
-    width: 20px;
-    height: 20px;
+.item-icon .icon {
+    width: 18px;
+    height: 18px;
     color: var(--text-color-light);
 }
 
-.folder-item,
-.folder-item:hover {
-    color: var(--folder-text);
-    background: transparent;
-}
-
-.file-item-container {
-    display: grid;
-    grid-template-rows: minmax(0, 1fr) auto;
-    align-items: stretch;
-    gap: 18px;
-}
-
-.file-title {
-    min-width: 0;
-    color: var(--text-color);
-    font-size: 1rem;
-    font-weight: 650;
-    line-height: 1.5;
-    overflow-wrap: anywhere;
-}
-
-.file-actions {
-    display: flex;
-    gap: 8px;
-}
-
-.action-button {
+.item-name {
     flex: 1 1 auto;
-    gap: 7px;
-    min-height: 38px;
-    font-size: 0.86rem;
+    min-width: 0;
+}
+
+.item-chevron {
+    display: flex;
+    flex: none;
+    color: var(--upcoming-color);
+    transition: color var(--motion-fast) ease, transform var(--motion-fast) var(--motion-ease);
+}
+
+@media (hover: hover) {
+    .list-row:hover .item-chevron {
+        color: var(--text-color-light);
+        transform: translateX(2px);
+    }
 }
 
 .delete-local-button {
@@ -443,7 +430,7 @@ body.page-select {
     gap: 5px;
     flex: 0 0 auto;
     min-width: 52px;
-    min-height: 38px;
+    min-height: 34px;
     padding: 0 10px;
     border: 1px solid transparent;
     border-radius: 10px;
@@ -462,17 +449,6 @@ body.page-select {
     }
 }
 
-.empty-folder-item {
-    grid-column: 1 / -1;
-}
-
-.empty-folder-item .file-item-container {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 100px;
-}
-
 .select-container.is-study-opening {
     pointer-events: none;
 }
@@ -481,9 +457,14 @@ body.page-select {
     background: var(--surface-color);
 }
 
+/* The list scrolls, so it clips sideways; widen it by the scaled row's overhang without moving content. */
 .select-container.is-study-opening .file-list {
     margin-inline: -24px;
     padding-inline: 24px;
+}
+
+.select-container.is-study-opening .file-list li {
+    opacity: 0;
 }
 
 .select-container.is-study-opening .top-bar,
@@ -491,68 +472,72 @@ body.page-select {
     opacity: 0;
 }
 
-.select-container.is-study-opening .file-list li {
+.select-container.is-study-opening .file-list li.is-study-source-card {
+    opacity: 1;
+}
+
+.select-container.is-study-opening .file-list li.is-study-source-card::after {
     opacity: 0;
 }
 
-.select-container.is-study-opening .file-list li.is-study-source-card {
-    opacity: 1;
-    transform: scale(1.1);
-    transition: opacity var(--motion-ui) ease,
-        transform var(--motion-slow) var(--motion-ease);
+.select-container.is-study-opening .is-study-source-card .list-row {
+    transform: scale(1.02);
+    transition-duration: var(--motion-fast), var(--motion-slow);
 }
 
 .select-container.is-study-committing .file-list li.is-study-source-card {
     opacity: 0;
-    transform: scale(1.03);
-    transition: opacity var(--motion-ui) ease,
-        transform var(--motion-ui) ease;
+}
+
+.select-container.is-study-committing .is-study-source-card .list-row {
+    transform: scale(1.01);
 }
 
 .page-select.study-launching .app-header,
 .page-select #page-root.select-enter .app-header {
-    opacity: 0;
     transform: translateY(-100%);
 }
 
-.page-select #page-root.select-enter .select-container,
-.page-select #page-root.select-enter .floating-profile {
+.page-select #page-root.select-enter .select-container {
     opacity: 0;
 }
 
-.page-select.study-launching .floating-profile {
-    opacity: 0;
-    pointer-events: none;
+.profile-container {
+    position: relative;
+    display: flex;
 }
 
-.profile-container.floating-profile {
-    position: fixed;
-    right: clamp(20px, 3vw, 48px);
-    bottom: clamp(20px, 3vw, 42px);
-    z-index: 30;
-    transition: opacity var(--motion-ui) ease;
+.profile-button {
+    display: grid;
+    padding: 0;
+    border-radius: 50%;
+    cursor: pointer;
+    transition: transform var(--motion-fast) var(--motion-ease);
+}
+
+@media (hover: hover) {
+    .profile-button:hover {
+        transform: translateY(-1px);
+    }
+}
+
+.profile-button:active {
+    transform: scale(0.94);
 }
 
 .profile-pic {
-    width: clamp(60px, 5.5vw, 76px);
-    height: clamp(60px, 5.5vw, 76px);
-    border: 3px solid var(--surface-color);
+    width: 32px;
+    height: 32px;
+    border: 1px solid var(--border-color);
     border-radius: 50%;
     object-fit: cover;
-    cursor: pointer;
-    box-shadow: 0 10px 24px var(--shadow-strong);
-    transition: transform var(--motion-fast) ease, box-shadow var(--motion-fast) ease;
-}
-
-.profile-pic:hover {
-    box-shadow: 0 14px 30px var(--shadow-strong);
-    transform: translateY(-2px);
 }
 
 .profile-info {
     position: absolute;
-    right: 0;
-    bottom: calc(100% + 12px);
+    top: calc(100% + 10px);
+    left: 0;
+    z-index: 30;
     width: max-content;
     max-width: min(420px, calc(100vw - 40px));
     padding: 13px 15px;
@@ -567,8 +552,8 @@ body.page-select {
     white-space: nowrap;
     opacity: 0;
     visibility: hidden;
-    transform: translateY(6px) scale(0.98);
-    transform-origin: bottom right;
+    transform: translateY(-4px) scale(0.98);
+    transform-origin: top left;
     transition: opacity var(--motion-ui) ease,
         transform var(--motion-ui) var(--motion-ease), visibility var(--motion-ui);
 }
@@ -685,20 +670,8 @@ body.page-select {
     }
 
     .file-list {
-        padding-top: 18px;
-        padding-bottom: 68px;
-    }
-
-    .file-list ul {
-        grid-template-columns: 1fr;
-        gap: 10px;
-    }
-
-    .folder-item-container,
-    .file-item-container {
-        min-height: 112px;
-        padding: 16px;
-        border-radius: 8px;
+        --list-fade-top: 18px;
+        --list-fade-bottom: 24px;
     }
 
     .create-form {
@@ -709,19 +682,13 @@ body.page-select {
         width: 100%;
     }
 
-    .profile-container.floating-profile {
-        right: 14px;
-        bottom: 14px;
-    }
-
     .profile-pic {
-        width: 56px;
-        height: 56px;
+        width: 28px;
+        height: 28px;
     }
 
     .profile-info {
-        right: 0;
-        max-width: calc(100vw - 28px);
+        max-width: calc(100vw - 36px);
         white-space: normal;
     }
 }
