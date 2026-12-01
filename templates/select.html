@@ -4,6 +4,7 @@
 {% block page_key %}select{% endblock %}
 
 {% block body %}
+    {% from "icons.html" import icon %}
     <div id="page-root" data-current-path="{{ browse["current_path"] }}">
         <div class="page-shell">
             <header class="app-header title-wrapper">
@@ -15,44 +16,46 @@
                         <div class="navigation">
                             {% if browse["parent_path"] is not none %}
                                 {% if browse["parent_path"] %}
-                                <a class="btn back-button" href="{{ url_for('select_page', subdirectory=browse["parent_path"]) }}">&larr; 상위 폴더</a>
+                                <a class="btn back-button" href="{{ url_for('select_page', subdirectory=browse["parent_path"]) }}">{{ icon("arrow-left") }}상위 폴더</a>
                                 {% else %}
-                                <a class="btn back-button" href="{{ url_for('select_page') }}">&larr; 홈으로</a>
+                                <a class="btn back-button" href="{{ url_for('select_page') }}">{{ icon("arrow-left") }}홈으로</a>
                                 {% endif %}
                             {% endif %}
                             <div class="breadcrumbs">
-                                <a href="{{ url_for('select_page') }}">홈</a>
+                                <a href="{{ url_for('select_page') }}">{{ icon("house") }}홈</a>
                                 {% for crumb in browse["breadcrumbs"] %}
-                                <span>/</span>
+                                <span aria-hidden="true">{{ icon("chevron-right") }}</span>
                                 <a href="{{ url_for('select_page', subdirectory=crumb["path"]) }}">{{ crumb["name"] }}</a>
                                 {% endfor %}
                             </div>
                         </div>
                         <div class="select-theme-control">
-                            <button type="button" class="btn btn-sm" id="themeButton" aria-haspopup="dialog">테마</button>
+                            <button type="button" class="btn btn-sm" data-notice-open aria-haspopup="dialog" aria-controls="noticesDialog">{{ icon("megaphone") }}공지<span class="notice-dot" data-notice-unread hidden></span></button>
+                            <button type="button" class="btn btn-sm" id="themeButton" aria-haspopup="dialog">{{ icon("palette") }}테마</button>
                         </div>
                     </div>
+                    {% include "notices.html" %}
                     <div class="upload-panel">
-                        <button type="button" class="btn upload-toggle" id="openUpload" aria-haspopup="dialog" aria-controls="uploadDialog">업로드</button>
+                        <button type="button" class="btn upload-toggle" id="openUpload" aria-haspopup="dialog" aria-controls="uploadDialog">{{ icon("plus") }}업로드</button>
                     </div>
                     <dialog class="dialog dialog-wide upload-dialog" id="uploadDialog" aria-labelledby="uploadTitle" aria-describedby="uploadDescription">
                         <div class="dialog-header">
                             <h2 id="uploadTitle">업로드</h2>
-                            <button type="button" class="btn btn-sm" id="closeUpload" autofocus>닫기</button>
+                            <button type="button" class="btn btn-sm btn-icon-only" id="closeUpload" aria-label="닫기" title="닫기" autofocus>{{ icon("x") }}</button>
                         </div>
                         <div class="dialog-body create-panel">
                             <p class="upload-description" id="uploadDescription">저장 위치: 홈{% for crumb in browse["breadcrumbs"] %} / {{ crumb["name"] }}{% endfor %}<br>만든 텍스트와 폴더는 이 브라우저에만 저장됩니다.</p>
                             <div class="upload-guide-row">
-                                <button type="button" class="btn btn-sm" id="openFormatGuide">텍스트 양식 가이드</button>
+                                <button type="button" class="btn btn-sm" id="openFormatGuide">{{ icon("circle-help") }}텍스트 양식 가이드</button>
                             </div>
                             <form class="create-form create-text-form" id="createTextForm">
                                 <input type="text" class="field" name="title" aria-label="텍스트 제목" autocomplete="off" maxlength="120" placeholder="새 텍스트 제목" required>
                                 <textarea class="field" name="content" aria-label="텍스트 내용" rows="6" placeholder="영어와 한국어 문장을 붙여넣기" required></textarea>
-                                <button type="submit" class="btn btn-primary create-button">텍스트 만들기</button>
+                                <button type="submit" class="btn btn-primary create-button">{{ icon("file-plus") }}텍스트 만들기</button>
                             </form>
                             <form class="create-form create-folder-form" id="createFolderForm">
                                 <input type="text" class="field" name="name" aria-label="폴더 이름" autocomplete="off" maxlength="120" placeholder="새 폴더 이름" required>
-                                <button type="submit" class="btn create-button">폴더 만들기</button>
+                                <button type="submit" class="btn create-button">{{ icon("folder-plus") }}폴더 만들기</button>
                             </form>
                             <p class="create-status" id="createStatus" aria-live="polite"></p>
                         </div>
@@ -60,7 +63,7 @@
                     <dialog class="dialog dialog-wide format-guide-modal" id="formatGuideModal" aria-labelledby="formatGuideTitle">
                             <div class="dialog-header">
                                 <h3 id="formatGuideTitle">텍스트 양식 가이드</h3>
-                                <button type="button" class="btn btn-sm" id="closeFormatGuide">닫기</button>
+                                <button type="button" class="btn btn-sm btn-icon-only" id="closeFormatGuide" aria-label="닫기" title="닫기">{{ icon("x") }}</button>
                             </div>
                             <div class="dialog-body format-guide-body">
                                 <section>
@@ -83,7 +86,7 @@ The repair work will end next Friday.
                                     <h4>3. AI로 양식 만들기</h4>
                                     <p>아래 프롬프트의 입력란에 영어 본문과 한국어 해설을 넣어 AI에게 전달하세요. 받은 결과를 업로드 창에 붙여넣으면 됩니다.</p>
                                     <div class="format-prompt-actions">
-                                        <button type="button" class="btn btn-sm" id="copyFormatPrompt">프롬프트 복사</button>
+                                        <button type="button" class="btn btn-sm" id="copyFormatPrompt">{{ icon("copy") }}프롬프트 복사</button>
                                         <span class="format-copy-status" id="formatCopyStatus" role="status"></span>
                                     </div>
                                     <textarea class="field format-prompt" id="aiFormatPrompt" aria-label="AI에게 전달할 텍스트 양식 프롬프트" rows="10" readonly>아래 영어 본문과 한국어 해설을 영어 학습 앱에 넣을 텍스트로 정리해 줘.
@@ -112,7 +115,7 @@ The repair work will end next Friday.
                                     {% if item["type"] == "folder" %}
                                     <div class="folder-item-container">
                                         <a class="item-link folder-item" href="{{ url_for('select_page', subdirectory=item["path"]) }}">
-                                            <span>📁</span> {{ item["name"] }}
+                                            <span>{{ icon("folder") }}</span> {{ item["name"] }}
                                         </a>
                                     </div>
                                     {% else %}
@@ -120,7 +123,7 @@ The repair work will end next Friday.
                                         <div class="file-title">{{ item["name"] }}</div>
                                         <div class="file-actions">
                                             <a class="btn btn-primary action-button study-button" href="{{ url_for('study_page', text_path=item["path"]) }}">
-                                                <span>📚</span> 공부
+                                                {{ icon("book-open") }}공부
                                             </a>
                                         </div>
                                     </div>
@@ -141,7 +144,7 @@ The repair work will end next Friday.
             <div class="profile-container floating-profile">
                 <img src="{{ static_asset('img/rion.png') }}" alt="Profile" class="profile-pic" id="profilePic">
                 <div class="profile-info" id="profileInfo">
-                    <span class="bold">Developed by 김리온(2-5), Gemini 3, Codex 5.4</span><br>
+                    <span class="bold">Developed by 김리온(2-5), Gemini 3, Codex 5.4, Opus 5.5</span><br>
                     <span class="bold">Donate:</span> 7777-02-8261429 카카오뱅크
                 </div>
             </div>

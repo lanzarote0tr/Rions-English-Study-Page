@@ -29,7 +29,7 @@ body.page-study {
     min-height: 0;
     margin: 0;
     text-align: center;
-    transition: grid-template-rows var(--page-transition-normal) var(--page-transition-ease);
+    transition: grid-template-rows var(--motion-slow) var(--motion-ease);
 }
 
 .study-title-wrapper {
@@ -71,6 +71,17 @@ body.page-study {
     cursor: pointer;
     list-style: none;
     transition: color var(--motion-ui) ease, background-color var(--motion-ui) ease;
+    position: relative;
+}
+
+.study-more-toggle .notice-dot {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+}
+
+.study-more-panel .notice-dot {
+    margin-left: auto;
 }
 
 .study-more-toggle::-webkit-details-marker {
@@ -93,20 +104,60 @@ body.page-study {
     border-radius: 10px;
     background: var(--surface-color);
     box-shadow: 0 8px 24px var(--shadow-color);
-    animation: dialog-reveal 180ms var(--page-transition-ease);
+    transform-origin: top right;
+    transition: opacity var(--motion-ui) ease, transform var(--motion-ui) var(--motion-ease);
 }
 
-.study-more-panel button {
+/* Closing keeps the panel rendered for the fade where ::details-content is supported. */
+.study-more::details-content {
+    transition: content-visibility var(--motion-fast) allow-discrete;
+}
+
+.study-more:not([open]) .study-more-panel {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+    transition-duration: var(--motion-fast);
+}
+
+@starting-style {
+    .study-more[open] .study-more-panel {
+        opacity: 0;
+        transform: translateY(-4px) scale(0.98);
+    }
+}
+
+.study-more-panel button,
+.study-more-option {
+    display: flex;
+    align-items: center;
+    gap: 10px;
     width: 100%;
     padding: 10px 12px;
     border-radius: 6px;
     text-align: left;
     font-size: 0.86rem;
     cursor: pointer;
+    white-space: nowrap;
+    transition: background-color var(--motion-fast) ease;
 }
 
-.study-more-panel button:hover {
+.study-more-panel button:hover,
+.study-more-option:hover {
     background: var(--surface-muted);
+}
+
+.study-more-panel .icon {
+    color: var(--text-color-light);
+}
+
+.study-more-separator {
+    height: 1px;
+    margin: 5px 4px;
+    background: var(--border-color);
+}
+
+.study-more-option .switch {
+    margin-left: auto;
 }
 
 .shortcuts-body {
@@ -198,6 +249,7 @@ body.page-study {
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    gap: 6px;
     min-width: 86px;
     min-height: 34px;
     padding: 0 12px;
@@ -207,7 +259,7 @@ body.page-study {
     font-weight: 700;
     text-decoration: none;
     white-space: nowrap;
-    transition: color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+    transition: color var(--motion-ui) ease, background-color var(--motion-ui) ease, box-shadow var(--motion-ui) ease;
 }
 
 .study-mode-button:hover {
@@ -232,9 +284,9 @@ body.page-study {
     background: var(--surface-color);
     box-shadow: 0 2px 7px var(--shadow-color);
     pointer-events: none;
-    transition: transform var(--page-transition-normal) var(--page-transition-ease),
-        width var(--page-transition-normal) var(--page-transition-ease),
-        height var(--page-transition-normal) var(--page-transition-ease);
+    transition: transform var(--motion-slow) var(--motion-ease),
+        width var(--motion-slow) var(--motion-ease),
+        height var(--motion-slow) var(--motion-ease);
 }
 
 .study-mode-tabs.has-mode-indicator .study-mode-button.active {
@@ -258,7 +310,7 @@ body.page-study {
     overflow: hidden;
     overflow: clip;
     background: var(--bg-color);
-    transition: grid-template-columns var(--page-transition-fast) var(--page-transition-ease), opacity var(--page-transition-fast) ease;
+    transition: grid-template-columns var(--motion-ui) var(--motion-ease), opacity var(--motion-ui) ease;
 }
 
 body.korean-visible .study-content-row {
@@ -296,8 +348,7 @@ body.korean-visible .study-content-row {
     white-space: normal;
     opacity: 1;
     transform: translateX(0);
-    transition: background-color 0.3s ease, color 0.3s ease,
-        opacity var(--motion-exit) ease, transform var(--page-transition-normal) var(--page-transition-ease);
+    transition: opacity var(--motion-fast) ease, transform var(--motion-slow) var(--motion-ease);
     -ms-overflow-style: none;
     scrollbar-width: thin;
     scrollbar-color: var(--border-color) transparent;
@@ -393,7 +444,7 @@ body.page-study.korean-visible #page-root.text-enter-backward .korean-widget {
     position: relative;
     border-radius: 5px;
     color: var(--upcoming-color);
-    transition: color 0.2s ease, background-color 0.2s ease;
+    transition: color var(--motion-fast) ease, background-color var(--motion-fast) ease;
 }
 
 .practice-display span.correct {
@@ -404,13 +455,21 @@ body.page-study.korean-visible #page-root.text-enter-backward .korean-widget {
     color: var(--incorrect-color);
 }
 
+/* Only keystrokes add .missed, so restored mistakes do not flash on load. */
+.practice-display span.missed {
+    animation: practice-miss var(--motion-ui) ease;
+}
+
+@keyframes practice-miss {
+    from { background-color: var(--incorrect-bg); }
+}
+
 .practice-display span.current {
     background: transparent;
 }
 
 body.hide-upcoming .practice-display span:not(.correct):not(.incorrect):not(.partial-preview-active) {
     color: transparent;
-    transition: none;
 }
 
 body.hide-upcoming .practice-display span.partial-preview-active {
@@ -476,7 +535,7 @@ body.line-mode-active .text-display.line-translation-display {
     flex-direction: column;
     gap: 14px;
     padding: 0;
-    transition: transform var(--motion-line) var(--motion-line-ease);
+    transition: transform var(--motion-slow) var(--motion-ease);
     will-change: transform;
 }
 
@@ -490,7 +549,7 @@ body.line-mode-active .text-display.line-translation-display {
     opacity: 0.24;
     cursor: pointer;
     filter: none;
-    transition: opacity var(--motion-line) var(--motion-line-ease);
+    transition: opacity var(--motion-slow) var(--motion-ease);
 }
 
 .line-scene-card.near {
@@ -499,6 +558,12 @@ body.line-mode-active .text-display.line-translation-display {
 
 .line-scene-card.active {
     opacity: 1;
+}
+
+@media (hover: hover) {
+    .line-scene-card:not(.active):hover {
+        opacity: 0.72;
+    }
 }
 
 .line-card-order {
@@ -535,11 +600,47 @@ body.line-mode-active .text-display.line-translation-display {
     font-size: clamp(1.04rem, 0.92rem + 0.4vw, 1.38rem);
     line-height: 1.7;
     transform: translateY(3px);
-    transition: transform var(--motion-line) var(--motion-line-ease);
+    transition: transform var(--motion-slow) var(--motion-ease), filter var(--motion-ui) ease, opacity var(--motion-ui) ease;
 }
 
 .line-scene-card.active .line-card-korean {
     transform: translateY(0);
+}
+
+.line-card-translation {
+    position: relative;
+}
+
+.line-scene.hide-translation .line-scene-card:not(.translation-revealed) .line-card-korean {
+    filter: blur(7px);
+    opacity: 0.7;
+    user-select: none;
+}
+
+.line-card-reveal-hint {
+    position: absolute;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    top: 50%;
+    left: 0;
+    padding: 5px 12px;
+    border: 1px solid var(--border-color);
+    border-radius: 999px;
+    color: var(--text-color-light);
+    background: var(--surface-color);
+    box-shadow: 0 2px 7px var(--shadow-color);
+    font-size: 0.78rem;
+    font-weight: 700;
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(-50%);
+    transition: opacity var(--motion-ui) ease;
+}
+
+.line-scene.hide-translation .line-scene-card.active:not(.translation-revealed) .line-card-reveal-hint {
+    opacity: 1;
 }
 
 .line-scene-card.empty {
@@ -578,11 +679,11 @@ body.line-mode-active .text-display.line-translation-display {
     transform: translateY(0);
     opacity: 1;
     transition:
-        min-height var(--page-transition-normal) var(--page-transition-ease),
-        padding var(--page-transition-normal) var(--page-transition-ease),
-        border-color var(--page-transition-fast) ease,
-        opacity var(--page-transition-fast) ease,
-        transform var(--page-transition-normal) var(--page-transition-ease);
+        min-height var(--motion-slow) var(--motion-ease),
+        padding var(--motion-slow) var(--motion-ease),
+        border-color var(--motion-ui) ease,
+        opacity var(--motion-ui) ease,
+        transform var(--motion-slow) var(--motion-ease);
 }
 
 .page-study #page-root.study-enter .controls,
@@ -606,7 +707,7 @@ body.line-mode-active .text-display.line-translation-display {
     flex: 0 0 auto;
     min-width: 0;
     opacity: 1;
-    transition: opacity var(--page-transition-fast) ease;
+    transition: opacity var(--motion-ui) ease;
 }
 
 .nav-side-empty {
@@ -624,8 +725,9 @@ body.line-mode-active .text-display.line-translation-display {
     font-size: 0.78rem;
 }
 
-.nav-label-short {
-    display: none;
+.study-more-toggle .icon {
+    width: 20px;
+    height: 20px;
 }
 
 .main-controls {
@@ -637,7 +739,7 @@ body.line-mode-active .text-display.line-translation-display {
     gap: 18px;
     min-width: 0;
     opacity: 1;
-    transition: opacity 0.22s ease;
+    transition: opacity var(--motion-fast) ease;
 }
 
 .page-study #page-root.mode-exit-forward .main-controls,
@@ -663,8 +765,10 @@ body.line-mode-active .text-display.line-translation-display {
     opacity: 0.82;
 }
 
-.fullscreen-toggle:hover {
-    opacity: 1;
+@media (hover: hover) {
+    .fullscreen-toggle:hover {
+        opacity: 1;
+    }
 }
 
 body.study-fullscreen-active .fullscreen-toggle {
@@ -734,6 +838,14 @@ body.study-fullscreen-active .fullscreen-toggle {
     white-space: nowrap;
 }
 
+.fill-score {
+    color: var(--text-color-light);
+    font-size: 0.76rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
 .page-study .switch {
     width: 42px;
     height: 24px;
@@ -759,11 +871,39 @@ body.study-fullscreen-active .fullscreen-toggle {
     background: color-mix(in srgb, var(--text-color) 16%, transparent);
 }
 
+/* Registered so the marks can be drawn and erased with keyframes. */
+@property --annotation-underline-size {
+    syntax: "<percentage>";
+    inherits: false;
+    initial-value: 0%;
+}
+
+@property --annotation-highlight-size {
+    syntax: "<percentage>";
+    inherits: false;
+    initial-value: 0%;
+}
+
+@property --annotation-box-width {
+    syntax: "<length>";
+    inherits: false;
+    initial-value: 0px;
+}
+
 .annotation-segment {
     cursor: text;
     -webkit-box-decoration-break: clone;
     box-decoration-break: clone;
-    transition: background-color 0.18s ease, padding 0.18s ease;
+    background-image:
+        linear-gradient(var(--annotation-red), var(--annotation-red)),
+        linear-gradient(var(--annotation-yellow), var(--annotation-yellow));
+    background-repeat: no-repeat;
+    background-origin: content-box;
+    background-position: var(--annotation-underline-from, left) bottom, var(--annotation-highlight-from, left) center;
+    background-size: var(--annotation-underline-size) 3px, var(--annotation-highlight-size) 100%;
+    /* One animation slot per mark type, so several marks can animate on one segment. */
+    animation: var(--annotation-underline-motion, none), var(--annotation-highlight-motion, none), var(--annotation-box-motion, none);
+    transition: background-color var(--motion-fast) ease, padding var(--motion-fast) ease;
 }
 
 .annotation-segment[data-annotation-note-ids] {
@@ -772,28 +912,99 @@ body.study-fullscreen-active .fullscreen-toggle {
 
 .annotation-sentence-active {
     padding-block: var(--sentence-pad, 0);
-    background: color-mix(in srgb, var(--text-color) 5%, transparent);
+    background-color: color-mix(in srgb, var(--text-color) 5%, transparent);
 }
 
 .annotation-underline {
-    text-decoration-line: underline;
-    text-decoration-color: var(--annotation-red);
-    text-decoration-thickness: 3px;
-    text-underline-offset: 5px;
-    text-decoration-skip-ink: none;
+    --annotation-underline-size: 100%;
 }
 
 .annotation-highlight {
-    border-radius: 3px;
+    --annotation-highlight-size: 100%;
     color: #171717;
-    background: var(--annotation-yellow);
 }
 
+/* A box split into several segments only draws its outer edges. */
 .annotation-box {
-    border-radius: 4px;
-    box-shadow: inset 0 0 0 3px var(--annotation-blue);
+    --annotation-box-width: 3px;
+    box-shadow:
+        inset 0 var(--annotation-box-width) 0 var(--annotation-blue),
+        inset 0 calc(-1 * var(--annotation-box-width)) 0 var(--annotation-blue),
+        inset calc(var(--annotation-box-left, 0) * var(--annotation-box-width)) 0 0 var(--annotation-blue),
+        inset calc(var(--annotation-box-right, 0) * -1 * var(--annotation-box-width)) 0 0 var(--annotation-blue);
 }
 
+.annotation-box-start {
+    --annotation-box-left: 1;
+}
+
+.annotation-box-end {
+    --annotation-box-right: 1;
+}
+
+.annotation-highlight-start,
+.annotation-box-start {
+    border-top-left-radius: 4px;
+    border-bottom-left-radius: 4px;
+}
+
+.annotation-highlight-end,
+.annotation-box-end {
+    border-top-right-radius: 4px;
+    border-bottom-right-radius: 4px;
+}
+
+.annotation-enter-underline {
+    --annotation-underline-motion: annotation-underline-in var(--motion-slow) var(--motion-ease) both;
+}
+
+.annotation-enter-highlight {
+    --annotation-highlight-motion: annotation-highlight-in var(--motion-slow) var(--motion-ease) both;
+}
+
+.annotation-enter-box {
+    --annotation-box-motion: annotation-box-in var(--motion-slow) var(--motion-ease) both;
+}
+
+/* Erase in reading direction: the mark shrinks toward its right edge. */
+.annotation-leave-underline {
+    --annotation-underline-from: right;
+    --annotation-underline-motion: annotation-underline-out var(--motion-ui) var(--motion-ease) forwards;
+}
+
+.annotation-leave-highlight {
+    --annotation-highlight-from: right;
+    --annotation-highlight-motion: annotation-highlight-out var(--motion-ui) var(--motion-ease) forwards;
+}
+
+.annotation-leave-box {
+    --annotation-box-motion: annotation-box-out var(--motion-ui) var(--motion-ease) forwards;
+}
+
+@keyframes annotation-underline-in {
+    from { --annotation-underline-size: 0%; }
+}
+
+@keyframes annotation-highlight-in {
+    from { --annotation-highlight-size: 0%; color: var(--text-color); }
+}
+
+@keyframes annotation-box-in {
+    0% { --annotation-box-width: 0px; }
+    55% { --annotation-box-width: 4.5px; }
+}
+
+@keyframes annotation-underline-out {
+    to { --annotation-underline-size: 0%; }
+}
+
+@keyframes annotation-highlight-out {
+    to { --annotation-highlight-size: 0%; color: var(--text-color); }
+}
+
+@keyframes annotation-box-out {
+    to { --annotation-box-width: 0px; }
+}
 
 .annotation-notes {
     position: absolute;
@@ -821,6 +1032,22 @@ body.study-fullscreen-active .fullscreen-toggle {
     pointer-events: auto;
 }
 
+.annotation-note-enter {
+    animation: annotation-note-in var(--motion-ui) var(--motion-ease) both;
+}
+
+.annotation-note-leave {
+    animation: annotation-note-out var(--motion-fast) ease forwards;
+}
+
+@keyframes annotation-note-in {
+    from { opacity: 0; transform: translateY(-4px); }
+}
+
+@keyframes annotation-note-out {
+    to { opacity: 0; transform: translateY(-4px); }
+}
+
 .annotation-note-underline {
     color: var(--annotation-red);
 }
@@ -833,33 +1060,59 @@ body.study-fullscreen-active .fullscreen-toggle {
     display: flex;
     align-items: center;
     justify-content: flex-end;
-    gap: 7px;
+    gap: 8px;
     flex-wrap: wrap;
 }
 
-.annotation-tool-underline {
-    --annotation-tool-accent: var(--annotation-red);
+/* Same segmented look as .study-mode-tabs. */
+.annotation-tool-group {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    padding: 4px;
+    border: 1px solid var(--border-color);
+    border-radius: 13px;
+    background: var(--surface-muted);
 }
 
-.annotation-tool-highlight {
-    --annotation-tool-accent: var(--annotation-yellow);
+.annotation-tool {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 32px;
+    padding: 0 11px;
+    border-radius: 9px;
+    color: var(--text-color-light);
+    cursor: pointer;
+    font-size: 0.78rem;
+    font-weight: 700;
+    white-space: nowrap;
+    transition: color var(--motion-fast) ease, background-color var(--motion-fast) ease, box-shadow var(--motion-fast) ease, opacity var(--motion-fast) ease, transform var(--motion-fast) ease;
 }
 
-.annotation-tool-box {
-    --annotation-tool-accent: var(--annotation-blue);
+.annotation-tool .icon {
+    width: 16px;
+    height: 16px;
 }
 
-.annotation-tool-underline,
-.annotation-tool-highlight,
-.annotation-tool-box {
-    box-shadow: inset 0 -3px 0 var(--annotation-tool-accent);
+.annotation-tool:hover:not(:disabled) {
+    color: var(--text-color);
 }
 
-.annotation-toolbar-divider {
-    width: 1px;
-    height: 24px;
-    margin: 0 2px;
-    background: var(--border-color);
+.annotation-tool:active:not(:disabled) {
+    transform: scale(0.96);
+}
+
+.annotation-tool[aria-pressed="true"] {
+    color: var(--text-color);
+    background: var(--surface-color);
+    box-shadow: 0 2px 7px var(--shadow-color);
+}
+
+.annotation-tool:disabled {
+    cursor: default;
+    opacity: 0.45;
 }
 
 .korean-widget {
@@ -881,7 +1134,7 @@ body.study-fullscreen-active .fullscreen-toggle {
     visibility: hidden;
     pointer-events: none;
     transform: translateX(20px);
-    transition: opacity 0.16s ease, transform 0.28s var(--page-transition-ease), visibility 0s linear 0.28s, padding 0.28s ease, background-color 0.3s ease;
+    transition: opacity var(--motion-fast) ease, transform var(--motion-ui) var(--motion-ease), visibility 0s linear var(--motion-ui), padding var(--motion-ui) var(--motion-ease);
     -ms-overflow-style: none;
     scrollbar-width: thin;
     scrollbar-color: var(--border-color) transparent;
@@ -895,14 +1148,14 @@ body.korean-visible .korean-widget {
     visibility: visible;
     pointer-events: auto;
     transform: translateX(0);
-    transition: opacity 0.28s ease, transform 0.28s var(--page-transition-ease), visibility 0s, padding 0.28s ease, background-color 0.3s ease;
+    transition: opacity var(--motion-ui) ease, transform var(--motion-ui) var(--motion-ease), visibility 0s, padding var(--motion-ui) var(--motion-ease);
 }
 
 .korean-widget span {
     display: block;
     padding: 3px 5px;
     border-radius: 7px;
-    transition: background-color 0.3s ease, color 0.3s ease;
+    transition: background-color var(--motion-fast) ease, color var(--motion-fast) ease;
 }
 
 .korean-widget span.highlight {
@@ -920,8 +1173,21 @@ body.korean-visible .korean-widget {
     background: var(--accent-color);
     pointer-events: none;
     opacity: 0;
-    transition: transform 0.13s ease-out, height 0.13s ease-out, opacity 0.12s ease;
+    transition: transform var(--motion-fast) var(--motion-ease), height var(--motion-fast) var(--motion-ease), opacity var(--motion-fast) ease;
     will-change: transform, height;
+}
+
+/* Line changes and first placement jump instead of sliding diagonally across the text. */
+.cursor.cursor-jump {
+    transition: opacity var(--motion-fast) ease;
+}
+
+.cursor.idle {
+    animation: caret-blink 1s step-end infinite;
+}
+
+@keyframes caret-blink {
+    50% { opacity: 0; }
 }
 
 .completion-notice {
@@ -949,13 +1215,14 @@ body.korean-visible .korean-widget {
     opacity: 0;
     pointer-events: none;
     transform: translate(-50%, -50%) scale(0.96);
-    transition: opacity 0.18s ease, transform 0.18s ease;
+    transition: opacity var(--motion-fast) ease, transform var(--motion-fast) var(--motion-ease);
 }
 
 .completion-notice.visible {
     opacity: 1;
     pointer-events: auto;
     transform: translate(-50%, -50%) scale(1);
+    transition-duration: var(--motion-ui);
 }
 
 .completion-notice-image {
@@ -980,12 +1247,18 @@ body.korean-visible .korean-widget {
     font-size: 0.84rem;
     font-weight: 750;
     pointer-events: inherit;
-    transition: background-color 0.18s ease, transform 0.18s ease;
+    transition: background-color var(--motion-fast) ease, transform var(--motion-fast) ease;
 }
 
-.completion-notice-close:hover {
-    background: var(--accent-hover);
-    transform: translateY(-1px);
+@media (hover: hover) {
+    .completion-notice-close:hover {
+        background: var(--accent-hover);
+        transform: translateY(-1px);
+    }
+}
+
+.completion-notice-close:active {
+    transform: scale(0.97);
 }
 
 .completion-confetti-canvas {
@@ -996,6 +1269,11 @@ body.korean-visible .korean-widget {
     width: 100%;
     height: 100%;
     pointer-events: none;
+    transition: opacity var(--motion-ui) ease;
+}
+
+.completion-confetti-canvas.fading {
+    opacity: 0;
 }
 
 .blank-input {
@@ -1013,11 +1291,19 @@ body.korean-visible .korean-widget {
     text-align: center;
     outline: none;
     -webkit-tap-highlight-color: transparent;
-    transition: border-bottom-color 0.3s ease, background-color 0.3s ease;
+    transition: border-bottom-color var(--motion-fast) ease, background-color var(--motion-fast) ease;
 }
 
 .blank-input.correct {
     border-bottom-color: var(--fill-correct-color);
+}
+
+.blank-input.just-solved {
+    animation: blank-solved var(--motion-ui) var(--motion-ease);
+}
+
+@keyframes blank-solved {
+    40% { transform: scale(1.06); }
 }
 
 .blank-input.incorrect {
@@ -1052,7 +1338,7 @@ body.korean-visible .korean-widget {
     background: var(--bg-color);
     opacity: 0;
     pointer-events: none;
-    transition: opacity 0.3s ease;
+    transition: opacity var(--motion-fast) ease;
 }
 
 .blank-wrapper.preview-mode .preview-span {
@@ -1164,17 +1450,17 @@ body.korean-visible .korean-widget {
     }
 
     .annotation-toolbar {
-        display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
+        justify-content: flex-start;
         width: 100%;
     }
 
-    .annotation-toolbar .btn {
-        width: 100%;
+    .annotation-tool-group {
+        flex: 1 1 auto;
     }
 
-    .annotation-toolbar-divider {
-        display: none;
+    .annotation-tool {
+        flex: 1 1 0;
+        padding: 0 8px;
     }
 }
 
@@ -1210,6 +1496,10 @@ body.korean-visible .korean-widget {
         min-height: 35px;
         padding: 0 5px;
         font-size: 0.76rem;
+    }
+
+    .study-mode-button .icon {
+        display: none;
     }
 
     .nav-button {
@@ -1285,10 +1575,6 @@ body.korean-visible .korean-widget {
 
     .nav-label-long {
         display: none;
-    }
-
-    .nav-label-short {
-        display: inline;
     }
 
     .study-mode-button {

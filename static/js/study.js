@@ -1,6 +1,7 @@
 (function () {
     const core = window.EnglishStudy;
-    const studyProgressStorageKey = "englishStudyProgress";
+    // One localStorage entry per text, so tabs on different texts never overwrite each other.
+    const studyProgressStoragePrefix = "englishStudyProgress:";
     // Panel/fullscreen state carried from one text to the next (prev/next navigation).
     const studyViewStorageKey = "englishStudyCarriedView";
     const localTextPrefix = core.local.prefix;
@@ -15,16 +16,38 @@
     const escapeHtml = core.html.escape;
     const parseLocalTextContent = core.local.parseTextContent;
 
-    function loadStudyProgress() {
+    function loadTextProgress(textPath, signature) {
         try {
-            return JSON.parse(sessionStorage.getItem(studyProgressStorageKey) || "{}");
+            const saved = JSON.parse(localStorage.getItem(`${studyProgressStoragePrefix}${textPath}`) || "{}");
+            return saved && saved.signature === signature ? saved : {};
         } catch (error) {
             return {};
         }
     }
 
-    function saveStudyProgress(allProgress) {
-        sessionStorage.setItem(studyProgressStorageKey, JSON.stringify(allProgress));
+    function saveTextProgressEntry(textPath, progress) {
+        try {
+            localStorage.setItem(`${studyProgressStoragePrefix}${textPath}`, JSON.stringify(progress));
+        } catch (error) {
+            // Full or blocked storage only costs the resume point, not the current session.
+        }
+    }
+
+    // Curly quotes and dashes in answers cannot be typed on a normal keyboard.
+    function normalizeAnswer(value) {
+        return value.trim().toLowerCase()
+            .replace(/[‘’]/g, "'")
+            .replace(/[“”]/g, '"')
+            .replace(/[–—]/g, "-");
+    }
+
+    // Every modifier shortcut uses Alt: Shift+letter must stay free for typing capitals.
+    function isAltShortcut(event) {
+        return event.altKey && !event.shiftKey && !event.ctrlKey && !event.metaKey;
+    }
+
+    function scrollBehavior() {
+        return core.motion.reduced() ? "auto" : "smooth";
     }
 
     function loadPreviousStudyContext() {
@@ -205,12 +228,13 @@
 
             const studyData = JSON.parse(studyDataEl.textContent);
             const resolvedText = resolveLocalTextPayload(studyData.text);
+            const progressSignature = core.text.signature(resolvedText.english_content || "");
             const state = {
                 text: resolvedText,
                 mode: normalizeStudyMode(studyData.mode),
                 settings: loadSettings(),
                 koreanVisible: false,
-                progress: loadStudyProgress(),
+                progress: loadTextProgress(resolvedText.text_path, progressSignature),
             };
             const previousContext = loadPreviousStudyContext();
             const arrivedFromOtherText = previousContext.page === "study"
@@ -225,7 +249,7 @@
             let handleModeThemeChange = () => {};
             let completionNoticeTimer = null;
             let completionConfetti = null;
-            const completionDismissEvents = ["keydown", "click", "pointermove"];
+            const completionDismissEvents = ["keydown", "click"];
             const completionMessages = {
                 practice: "글쓰기 완료!",
                 fill: "단어 채우기 완료!",
@@ -239,53 +263,36 @@
             const siteName = document.querySelector('meta[name="application-name"]').content;
             document.title = `${state.text.title} · ${siteName}`;
 
-            if (previousContext.page !== "study" || previousContext.textPath !== state.text.text_path) {
-                delete state.progress[state.text.text_path];
-                saveStudyProgress(state.progress);
+            function getTextProgress() {
+                return state.progress;
             }
 
-            function getTextProgress() {
-                return state.progress[state.text.text_path] || {};
+            function writeTextProgress(nextProgress) {
+                state.progress = { ...nextProgress, signature: progressSignature };
+                saveTextProgressEntry(state.text.text_path, state.progress);
             }
 
             function saveTextProgress(mode, payload) {
-                const textProgress = getTextProgress();
-                state.progress[state.text.text_path] = {
-                    ...textProgress,
-                    [mode]: payload,
-                };
-                saveStudyProgress(state.progress);
+                writeTextProgress({ ...state.progress, [mode]: payload });
             }
 
             function markCompletionNoticeShown(mode) {
-                const textProgress = getTextProgress();
-                const completionNotices = {
-                    ...(textProgress.completionNotices || {}),
-                };
+                const completionNotices = { ...(state.progress.completionNotices || {}) };
                 if (completionNotices[mode]) {
                     return false;
                 }
                 completionNotices[mode] = true;
-                state.progress[state.text.text_path] = {
-                    ...textProgress,
-                    completionNotices,
-                };
-                saveStudyProgress(state.progress);
+                writeTextProgress({ ...state.progress, completionNotices });
                 return true;
             }
 
             function clearCompletionNotice(mode) {
-                const textProgress = getTextProgress();
-                if (!textProgress.completionNotices || !textProgress.completionNotices[mode]) {
+                if (!state.progress.completionNotices || !state.progress.completionNotices[mode]) {
                     return;
                 }
-                const completionNotices = { ...textProgress.completionNotices };
+                const completionNotices = { ...state.progress.completionNotices };
                 delete completionNotices[mode];
-                state.progress[state.text.text_path] = {
-                    ...textProgress,
-                    completionNotices,
-                };
-                saveStudyProgress(state.progress);
+                writeTextProgress({ ...state.progress, completionNotices });
             }
 
             function hideCompletionPopup() {
@@ -303,7 +310,7 @@
                     document.removeEventListener(type, handleCompletionDismiss, true);
                 });
                 if (completionConfetti) {
-                    completionConfetti.destroy();
+                    completionConfetti.fadeOut();
                 }
             }
 
@@ -312,11 +319,9 @@
                 if (!notice || !notice.classList.contains("visible")) {
                     return;
                 }
-                if (event.type !== "pointermove") {
-                    // Dismissing the notice must not also type or activate a control behind it.
-                    event.preventDefault();
-                    event.stopImmediatePropagation();
-                }
+                // Dismissing the notice must not also type or activate a control behind it.
+                event.preventDefault();
+                event.stopImmediatePropagation();
                 hideCompletionPopup();
             }
 
@@ -500,13 +505,30 @@
                     window.removeEventListener("resize", resize);
                     canvas.remove();
                     particles.length = 0;
-                    completionConfetti = null;
+                    if (completionConfetti === instance) {
+                        completionConfetti = null;
+                    }
+                }
+
+                // Let the paper fade instead of vanishing; a new popup gets a fresh canvas meanwhile.
+                function fadeOut() {
+                    if (completionConfetti === instance) {
+                        completionConfetti = null;
+                    }
+                    const duration = core.motion.duration("--motion-ui");
+                    if (!duration) {
+                        destroy();
+                        return;
+                    }
+                    canvas.classList.add("fading");
+                    window.setTimeout(destroy, duration);
                 }
 
                 window.addEventListener("resize", resize, { passive: true });
                 resize();
-                completionConfetti = { burst, destroy };
-                return completionConfetti;
+                const instance = { burst, destroy, fadeOut };
+                completionConfetti = instance;
+                return instance;
             }
 
             function showCompletionPopup(message) {
@@ -564,7 +586,8 @@
 
             function showModeCompletionNotice(mode) {
                 const message = completionMessages[mode];
-                if (!message || !markCompletionNoticeShown(mode)) {
+                // Completion is recorded even when the celebration popup is turned off.
+                if (!message || !markCompletionNoticeShown(mode) || !state.settings.completionCelebration) {
                     return;
                 }
                 showCompletionPopup(message);
@@ -630,27 +653,26 @@
             }
 
             function handleCommonStudyShortcut(event) {
-                if (shortcutsDialog.open || studyMore.open || themePicker.isOpen()
+                if (shortcutsDialog.open || studyMore.open || themePicker.isOpen() || noticeBoard.isOpen()
                     || (event.target instanceof Element
                         && event.target.closest("button, a, summary, input[type='checkbox']")
                         && ["Enter", " ", "Tab"].includes(event.key))) {
                     return true;
                 }
-                if (!event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) {
+                if (!isAltShortcut(event)) {
                     return false;
                 }
-                const key = event.key.toLowerCase();
-                if (key === "f") {
+                if (event.code === "KeyF") {
                     event.preventDefault();
                     handleFullscreenToggle();
                     return true;
                 }
-                if (event.key === "<" || event.code === "Comma") {
+                if (event.code === "Comma") {
                     event.preventDefault();
                     navigateStudyMode(-1);
                     return true;
                 }
-                if (event.key === ">" || event.code === "Period") {
+                if (event.code === "Period") {
                     event.preventDefault();
                     navigateStudyMode(1);
                     return true;
@@ -664,11 +686,23 @@
             const studyThemeButton = document.getElementById("studyThemeButton");
             const shortcutsDialog = document.getElementById("shortcutsDialog");
             const shortcutsClose = document.getElementById("shortcutsClose");
+            const completionCelebrationToggle = document.getElementById("completionCelebrationToggle");
+            completionCelebrationToggle.checked = state.settings.completionCelebration;
+
+            function handleCompletionCelebrationChange() {
+                state.settings.completionCelebration = completionCelebrationToggle.checked;
+                saveSettings(state.settings);
+            }
             const themePicker = core.theme.createPicker({
                 container: document.getElementById("page-root"),
                 settings: state.settings,
                 onChange: () => handleModeThemeChange(),
                 onClose: restoreMenuFocus,
+            });
+            const noticeBoard = core.notices.setup(document.getElementById("page-root"), {
+                onOpen: () => {
+                    studyMore.open = false;
+                },
             });
 
             function openThemePicker() {
@@ -724,6 +758,7 @@
             shortcutsDialog.addEventListener("close", restoreMenuFocus);
             document.addEventListener("click", handleMenuOutsideClick);
             document.addEventListener("keydown", handleMenuKeydown, true);
+            completionCelebrationToggle.addEventListener("change", handleCompletionCelebrationChange);
 
             const fullscreenToggle = document.getElementById("fullscreenToggle");
             let studyFullscreenActive = Boolean(carriedView && carriedView.fullscreen);
@@ -740,6 +775,7 @@
                 document.body.classList.toggle("study-fullscreen-active", active);
                 fullscreenToggle.setAttribute("aria-pressed", String(active));
                 fullscreenToggle.title = active ? "전체화면 종료" : "전체화면";
+                fullscreenToggle.querySelector("use").setAttribute("href", active ? "#icon-minimize" : "#icon-maximize");
             }
 
             function handleFullscreenToggle() {
@@ -783,7 +819,7 @@
                     });
                     const target = koreanSentences[index];
                     if (target && document.body.classList.contains("korean-visible")) {
-                        target.scrollIntoView({ behavior: "smooth", block: "center" });
+                        target.scrollIntoView({ behavior: scrollBehavior(), block: "center" });
                     }
                 }
 
@@ -847,34 +883,38 @@
                     const isTyping = target instanceof HTMLElement
                         && (target.matches("input, textarea, select") || target.isContentEditable);
                     const key = event.key.toLowerCase();
+                    if (isAltShortcut(event) && !event.repeat) {
+                        if (event.code === "KeyD" && !isTyping) {
+                            event.preventDefault();
+                            annotationController.requestClearAllAnnotations();
+                            return;
+                        }
+                        if (event.code === "KeyE") {
+                            event.preventDefault();
+                            navigateTo("backLink");
+                            return;
+                        }
+                        if (event.code === "KeyK" && !isTyping) {
+                            event.preventDefault();
+                            toggleKoreanVisibility();
+                            return;
+                        }
+                    }
                     const acceptsAnnotationShortcut = !event.ctrlKey
                         && !event.metaKey
                         && !event.altKey
+                        && !event.shiftKey
                         && !event.repeat
                         && !isTyping;
                     if (key === "d" && acceptsAnnotationShortcut) {
                         event.preventDefault();
-                        if (event.shiftKey) {
-                            annotationController.requestClearAllAnnotations();
-                        } else {
-                            annotationController.removeSelectedAnnotations();
-                        }
+                        annotationController.removeSelectedAnnotations();
                         return;
                     }
                     const annotationType = annotationShortcuts[key];
-                    if (annotationType && acceptsAnnotationShortcut && !event.shiftKey) {
+                    if (annotationType && acceptsAnnotationShortcut) {
                         event.preventDefault();
                         annotationController.applyAnnotation(annotationType);
-                        return;
-                    }
-                    if (event.shiftKey && key === "e") {
-                        event.preventDefault();
-                        navigateTo("backLink");
-                        return;
-                    }
-                    if (event.shiftKey && key === "k" && acceptsAnnotationShortcut) {
-                        event.preventDefault();
-                        toggleKoreanVisibility();
                         return;
                     }
                     if (!event.ctrlKey) {
@@ -910,7 +950,7 @@
                 const cursor = document.getElementById("cursor");
 
                 switchContainer.innerHTML = `
-                    <button type="button" class="btn btn-sm" id="practiceResetButton">초기화</button>
+                    <button type="button" class="btn btn-sm" id="practiceResetButton">${core.icon("rotate-ccw")}초기화</button>
                     ${koreanText ? '<div class="switch-group"><label class="switch"><input type="checkbox" id="toggle-korean"><span class="slider"></span></label><label for="toggle-korean" class="switch-label">한글</label></div>' : ''}
                     <div class="switch-group">
                         <label class="switch"><input type="checkbox" id="toggle-visibility"><span class="slider"></span></label>
@@ -949,6 +989,10 @@
                     : [];
                 let currentIndex = 0;
                 let cursorFrame = null;
+                let cursorIdleTimer = null;
+                let lastCursorTop = null;
+                // What 미리보기 was before 일부 미리보기 turned it off, restored when the hint is turned off again.
+                let revealBeforeWordHint = false;
                 let resizeObserver = null;
                 let activeCharacter = null;
                 let activeKoreanSentenceIndex = -1;
@@ -1017,7 +1061,7 @@
                         activeKoreanSentenceIndex = sentenceIndex;
                     }
                     if (document.body.classList.contains("korean-visible") && koreanSentences[sentenceIndex]) {
-                        koreanSentences[sentenceIndex].scrollIntoView({ behavior: "smooth", block: "center" });
+                        koreanSentences[sentenceIndex].scrollIntoView({ behavior: scrollBehavior(), block: "center" });
                     }
                 }
 
@@ -1152,9 +1196,15 @@
                     const cursorHeight = Math.max(12, target.height * 0.8);
                     const cursorTop = target.top + (target.height - cursorHeight) / 2;
                     const cursorLeft = target.left;
+                    cursor.classList.toggle("cursor-jump", lastCursorTop === null || Math.abs(cursorTop - lastCursorTop) > 1);
+                    lastCursorTop = cursorTop;
                     cursor.style.height = `${cursorHeight}px`;
                     cursor.style.transform = `translate3d(${cursorLeft}px, ${cursorTop}px, 0)`;
                     cursor.style.opacity = "1";
+                    // Blink only while the learner pauses.
+                    cursor.classList.remove("idle");
+                    window.clearTimeout(cursorIdleTimer);
+                    cursorIdleTimer = window.setTimeout(() => cursor.classList.add("idle"), 600);
                     updatePartialPreview();
                 }
 
@@ -1189,7 +1239,7 @@
 
                 function resetPractice() {
                     characters.forEach((span, index) => {
-                        span.classList.remove("correct", "incorrect");
+                        span.classList.remove("correct", "incorrect", "missed");
                         span.textContent = englishText[index];
                     });
                     typedCharacters.length = 0;
@@ -1221,26 +1271,24 @@
                     document.body.classList.toggle("hide-upcoming", !state.settings.practiceReveal);
                 }
 
-                function setPracticePreviewSettings(nextSettings, revealWhenHintDisabled = false) {
-                    const revealProvided = Object.prototype.hasOwnProperty.call(nextSettings, "practiceReveal");
-                    const wordHintProvided = Object.prototype.hasOwnProperty.call(nextSettings, "practiceWordHint");
-                    state.settings.practiceReveal = revealProvided
-                        ? Boolean(nextSettings.practiceReveal)
-                        : Boolean(state.settings.practiceReveal);
-                    state.settings.practiceWordHint = wordHintProvided
-                        ? Boolean(nextSettings.practiceWordHint)
-                        : Boolean(state.settings.practiceWordHint);
-
-                    if (wordHintProvided && state.settings.practiceWordHint) {
-                        state.settings.practiceReveal = false;
-                    } else if (revealProvided && state.settings.practiceReveal) {
-                        state.settings.practiceWordHint = false;
-                    } else if (revealWhenHintDisabled) {
-                        state.settings.practiceReveal = true;
-                    } else if (state.settings.practiceReveal) {
-                        state.settings.practiceWordHint = false;
-                    } else if (state.settings.practiceWordHint) {
-                        state.settings.practiceReveal = false;
+                function setPracticePreviewSettings(nextSettings) {
+                    if (Object.prototype.hasOwnProperty.call(nextSettings, "practiceWordHint")) {
+                        const wordHint = Boolean(nextSettings.practiceWordHint);
+                        if (wordHint !== Boolean(state.settings.practiceWordHint)) {
+                            if (wordHint) {
+                                revealBeforeWordHint = Boolean(state.settings.practiceReveal);
+                                state.settings.practiceReveal = false;
+                            } else {
+                                state.settings.practiceReveal = revealBeforeWordHint;
+                            }
+                            state.settings.practiceWordHint = wordHint;
+                        }
+                    }
+                    if (Object.prototype.hasOwnProperty.call(nextSettings, "practiceReveal")) {
+                        state.settings.practiceReveal = Boolean(nextSettings.practiceReveal);
+                        if (state.settings.practiceReveal) {
+                            state.settings.practiceWordHint = false;
+                        }
                     }
                     syncPracticePreviewToggles();
                     saveSettings(state.settings);
@@ -1258,30 +1306,29 @@
                     if (handleCommonStudyShortcut(event)) {
                         return;
                     }
-                    if (event.shiftKey) {
-                        const key = event.key.toLowerCase();
-                        if (key === "e") {
+                    if (isAltShortcut(event)) {
+                        if (event.code === "KeyE") {
                             event.preventDefault();
                             navigateTo("backLink");
                             return;
                         }
-                        if (key === "k") {
+                        if (event.code === "KeyK") {
                             event.preventDefault();
                             toggleKoreanVisibility();
                             return;
                         }
-                        if (key === "o") {
+                        if (event.code === "KeyO") {
                             event.preventDefault();
                             setPracticePreviewSettings({
                                 practiceReveal: !state.settings.practiceReveal,
                             });
                             return;
                         }
-                        if (key === "h") {
+                        if (event.code === "KeyH") {
                             event.preventDefault();
                             setPracticePreviewSettings({
                                 practiceWordHint: !state.settings.practiceWordHint,
-                            }, true);
+                            });
                             return;
                         }
                     }
@@ -1308,7 +1355,7 @@
                             do {
                                 currentIndex -= 1;
                                 const span = characters[currentIndex];
-                                span.classList.remove("correct", "incorrect");
+                                span.classList.remove("correct", "incorrect", "missed");
                                 span.textContent = englishText[currentIndex];
                                 typedCharacters[currentIndex] = null;
                             } while (currentIndex > 0 && isSkippedCharacter(currentIndex - 1));
@@ -1339,14 +1386,14 @@
                         currentIndex += 1;
                     } else if (correctChar !== " " && event.key !== " ") {
                         span.textContent = event.key;
-                        span.classList.add("incorrect");
+                        span.classList.add("incorrect", "missed");
                         typedCharacters[currentIndex] = event.key;
                         currentIndex += 1;
                     }
 
                     skipAutoCharacters();
                     if (currentIndex < characters.length) {
-                        characters[currentIndex].scrollIntoView({ behavior: "smooth", block: "center" });
+                        characters[currentIndex].scrollIntoView({ behavior: scrollBehavior(), block: "center" });
                     }
                     refreshPracticeView();
                     checkPracticeCompletion();
@@ -1361,7 +1408,7 @@
                 function handlePartialPreviewChange() {
                     setPracticePreviewSettings({
                         practiceWordHint: partialPreviewToggle.checked,
-                    }, true);
+                    });
                 }
 
                 if (state.settings.practiceReveal && state.settings.practiceWordHint) {
@@ -1433,6 +1480,8 @@
                     if (cursorFrame !== null) {
                         cancelAnimationFrame(cursorFrame);
                     }
+                    window.clearTimeout(cursorIdleTimer);
+                    cursor.classList.remove("idle", "cursor-jump");
                     if (resizeObserver) {
                         resizeObserver.disconnect();
                     }
@@ -1461,7 +1510,8 @@
                 cursor.style.opacity = "0";
 
                 switchContainer.innerHTML = `
-                    <button type="button" class="btn btn-sm" id="fillResetButton">초기화</button>
+                    <span class="fill-score" id="fillScore" aria-live="polite"></span>
+                    <button type="button" class="btn btn-sm" id="fillResetButton">${core.icon("rotate-ccw")}초기화</button>
                     ${koreanText ? '<div class="switch-group"><label class="switch"><input type="checkbox" id="toggle-korean"><span class="slider"></span></label><label for="toggle-korean" class="switch-label">한글</label></div>' : ''}
                     <div class="switch-group">
                         <label class="switch"><input type="checkbox" id="toggle-preview"><span class="slider"></span></label>
@@ -1477,6 +1527,7 @@
                 const firstLetterToggle = document.getElementById("toggle-first-letter");
                 const koreanToggle = document.getElementById("toggle-korean");
                 const resetButton = document.getElementById("fillResetButton");
+                const fillScore = document.getElementById("fillScore");
                 const resetDialog = window.EnglishStudy.dialog.confirm({
                     container: switchContainer,
                     title: "단어 채우기 초기화",
@@ -1549,7 +1600,7 @@
                     });
 
                     if (shouldScroll && document.body.classList.contains("korean-visible")) {
-                        koreanSentences[korIndex].scrollIntoView({ behavior: "smooth", block: "center" });
+                        koreanSentences[korIndex].scrollIntoView({ behavior: scrollBehavior(), block: "center" });
                     }
                 }
 
@@ -1559,12 +1610,11 @@
                         const wrapper = input.parentElement;
                         const previewSpan = wrapper.querySelector(".preview-span");
                         const showPreview = input === activeInput && (state.settings.fillPreview || state.settings.fillFirstLetter);
+                        // Hidden previews keep their text so the overlay can fade out.
                         if (showPreview) {
                             previewSpan.innerText = state.settings.fillFirstLetter
                                 ? (input.dataset.correct || "").charAt(0)
                                 : (input.dataset.correct || "");
-                        } else {
-                            previewSpan.innerText = "";
                         }
                         wrapper.classList.toggle("preview-mode", showPreview);
                         input.classList.toggle("active", input === activeInput);
@@ -1595,10 +1645,11 @@
                 function resetBlanks() {
                     blanks.forEach((input) => {
                         input.value = "";
-                        input.classList.remove("correct", "incorrect");
+                        input.classList.remove("correct", "incorrect", "just-solved");
                     });
                     clearCompletionNotice("fill");
                     updateResetButton();
+                    updateScore();
                     if (blanks.length) {
                         focusAndScroll(0);
                     } else {
@@ -1611,7 +1662,7 @@
                         currentBlankIndex = index;
                         const input = blanks[index];
                         input.focus();
-                        input.scrollIntoView({ behavior: "smooth", block: "center" });
+                        input.scrollIntoView({ behavior: scrollBehavior(), block: "center" });
                         updatePreview();
                         updateKoreanHighlight();
                     }
@@ -1664,27 +1715,52 @@
                     }
                 }
 
+                function isBlankCorrect(input) {
+                    return normalizeAnswer(input.value || "") === normalizeAnswer(input.dataset.correct || "");
+                }
+
+                // While typing, a correct beginning of the answer stays neutral instead of red.
+                function updateBlankState(input, settled) {
+                    const value = normalizeAnswer(input.value || "");
+                    const correct = isBlankCorrect(input);
+                    const pending = !settled && normalizeAnswer(input.dataset.correct || "").startsWith(value);
+                    // A blank solved by typing gets a short pop; restoring saved answers stays still.
+                    input.classList.toggle("just-solved", correct && (input.classList.contains("just-solved")
+                        || (!settled && !input.classList.contains("correct"))));
+                    input.classList.toggle("correct", correct);
+                    input.classList.toggle("incorrect", Boolean(value) && !correct && !pending);
+                }
+
+                function updateScore() {
+                    fillScore.hidden = !blanks.length;
+                    fillScore.textContent = `정답 ${blanks.filter(isBlankCorrect).length}/${blanks.length}`;
+                }
+
+                function findNextUnsolvedBlank() {
+                    const start = currentBlankIndex < 0 ? -1 : currentBlankIndex;
+                    for (let step = 1; step <= blanks.length; step += 1) {
+                        const index = (start + step) % blanks.length;
+                        if (!isBlankCorrect(blanks[index])) {
+                            return index;
+                        }
+                    }
+                    return -1;
+                }
+
                 function handleInput(event) {
                     const input = event.target;
                     if (!input.classList.contains("blank-input")) {
                         return;
                     }
-                    const answer = (input.dataset.correct || "").toLowerCase();
-                    const value = (input.value || "").toLowerCase();
-                    input.classList.toggle("correct", value === answer);
-                    input.classList.toggle("incorrect", Boolean(value) && value !== answer);
+                    updateBlankState(input, false);
+                    updateScore();
                     updateResetButton();
                     persistFillProgress();
                     checkFillCompletion();
                 }
 
                 function checkFillCompletion() {
-                    const complete = blanks.length > 0 && blanks.every((blank) => {
-                        const answer = (blank.dataset.correct || "").toLowerCase();
-                        const value = (blank.value || "").toLowerCase();
-                        return value === answer;
-                    });
-                    if (complete) {
+                    if (blanks.length > 0 && blanks.every(isBlankCorrect)) {
                         showModeCompletionNotice("fill");
                     }
                 }
@@ -1702,6 +1778,7 @@
                     if (!event.target.classList.contains("blank-input")) {
                         return;
                     }
+                    updateBlankState(event.target, true);
                     setTimeout(() => {
                         if (!textDisplay.contains(document.activeElement)) {
                             currentBlankIndex = -1;
@@ -1717,19 +1794,18 @@
                     if (handleCommonStudyShortcut(event)) {
                         return;
                     }
-                    if (event.shiftKey) {
-                        const key = event.key.toLowerCase();
-                        if (key === "e") {
+                    if (isAltShortcut(event)) {
+                        if (event.code === "KeyE") {
                             event.preventDefault();
                             navigateTo("backLink");
                             return;
                         }
-                        if (key === "k") {
+                        if (event.code === "KeyK") {
                             event.preventDefault();
                             toggleKoreanVisibility();
                             return;
                         }
-                        if (key === "h") {
+                        if (event.code === "KeyH") {
                             event.preventDefault();
                             state.settings.fillPreview = !state.settings.fillPreview;
                             if (state.settings.fillPreview) {
@@ -1741,7 +1817,7 @@
                             updatePreview();
                             return;
                         }
-                        if (key === "i") {
+                        if (event.code === "KeyI") {
                             event.preventDefault();
                             state.settings.fillFirstLetter = !state.settings.fillFirstLetter;
                             if (state.settings.fillFirstLetter) {
@@ -1753,6 +1829,8 @@
                             updatePreview();
                             return;
                         }
+                    }
+                    if (isAltShortcut(event)) {
                         if (event.key === "ArrowRight") {
                             event.preventDefault();
                             focusAndScroll(currentBlankIndex + 1);
@@ -1777,11 +1855,12 @@
                         return;
                     }
 
-                    if (event.key === "Enter") {
+                    if (event.key === "Enter" && !event.isComposing) {
                         event.preventDefault();
-                        if (currentBlankIndex < blanks.length - 1) {
-                            focusAndScroll(currentBlankIndex + 1);
+                        if (blanks[currentBlankIndex]) {
+                            updateBlankState(blanks[currentBlankIndex], true);
                         }
+                        focusAndScroll(findNextUnsolvedBlank());
                     }
                 }
 
@@ -1829,14 +1908,12 @@
                         const value = fillProgress.values[index];
                         if (typeof value === "string") {
                             input.value = value;
-                            const answer = (input.dataset.correct || "").toLowerCase();
-                            const normalized = value.toLowerCase();
-                            input.classList.toggle("correct", normalized === answer);
-                            input.classList.toggle("incorrect", Boolean(value) && normalized !== answer);
+                            updateBlankState(input, true);
                         }
                     });
                 }
                 updateResetButton();
+                updateScore();
                 if (blanks.length) {
                     const savedBlankIndex = Number.isInteger(fillProgress.currentBlankIndex)
                         ? fillProgress.currentBlankIndex
@@ -1909,6 +1986,15 @@
                     korean: koreanLines[index] || "해석 없음",
                 }));
                 const cards = [];
+                const hasTranslation = koreanLines.some((line) => line.trim());
+                // Lines revealed during this visit while the translation is hidden.
+                const revealedLines = new Set();
+                let hideTranslation = hasTranslation && Boolean(state.settings.lineHideTranslation);
+
+                if (hasTranslation) {
+                    switchContainer.innerHTML = '<div class="switch-group"><label class="switch"><input type="checkbox" id="toggle-hide-translation"><span class="slider"></span></label><label for="toggle-hide-translation" class="switch-label">해석 가리기</label></div>';
+                }
+                const hideTranslationToggle = document.getElementById("toggle-hide-translation");
 
                 textDisplay.innerHTML = `
                     <div class="line-camera" id="line-camera">
@@ -1939,10 +2025,18 @@
                             <div class="line-card-order">${String(index + 1).padStart(2, "0")}</div>
                             <div class="line-card-body">
                                 <p class="line-card-english">${escapeHtml(entry.english || "")}</p>
-                                <p class="line-card-korean">${escapeHtml(entry.korean || "해석 없음")}</p>
+                                <div class="line-card-translation">
+                                    <p class="line-card-korean">${escapeHtml(entry.korean || "해석 없음")}</p>
+                                    <span class="line-card-reveal-hint" aria-hidden="true">${core.icon("eye")}눌러서 해석 보기</span>
+                                </div>
                             </div>
                         `;
-                        card.addEventListener("click", () => setActiveLine(index));
+                        card.addEventListener("click", () => {
+                            if (index === activeIndex && revealActiveTranslation()) {
+                                return;
+                            }
+                            setActiveLine(index);
+                        });
                         scene.appendChild(card);
                         cards.push(card);
                     });
@@ -2010,6 +2104,37 @@
                     saveTextProgress("line", { activeIndex });
                 }
 
+                function applyTranslationVisibility() {
+                    scene.classList.toggle("hide-translation", hideTranslation);
+                    cards.forEach((card, index) => {
+                        card.classList.toggle("translation-revealed", revealedLines.has(index));
+                    });
+                    if (hideTranslationToggle) {
+                        hideTranslationToggle.checked = hideTranslation;
+                    }
+                }
+
+                function setHideTranslation(hidden) {
+                    hideTranslation = hasTranslation && hidden;
+                    state.settings.lineHideTranslation = hideTranslation;
+                    saveSettings(state.settings);
+                    revealedLines.clear();
+                    applyTranslationVisibility();
+                }
+
+                function handleHideTranslationChange() {
+                    setHideTranslation(hideTranslationToggle.checked);
+                }
+
+                function revealActiveTranslation() {
+                    if (!hideTranslation || revealedLines.has(activeIndex)) {
+                        return false;
+                    }
+                    revealedLines.add(activeIndex);
+                    applyTranslationVisibility();
+                    return true;
+                }
+
                 function checkLineCompletion() {
                     if (maxLineCount > 0 && activeIndex >= maxLineCount - 1) {
                         showModeCompletionNotice("line");
@@ -2020,9 +2145,23 @@
                     if (handleCommonStudyShortcut(event)) {
                         return;
                     }
-                    if (event.shiftKey && event.key.toLowerCase() === "e") {
+                    if (isAltShortcut(event) && event.code === "KeyE") {
                         event.preventDefault();
                         navigateTo("backLink");
+                        return;
+                    }
+                    if (isAltShortcut(event) && event.code === "KeyK" && hasTranslation) {
+                        event.preventDefault();
+                        setHideTranslation(!hideTranslation);
+                        return;
+                    }
+                    // Space/Enter: reveal the hidden translation first, then move to the next line.
+                    if ((event.key === " " || event.key === "Enter") && !event.shiftKey
+                        && !event.ctrlKey && !event.metaKey && !event.altKey) {
+                        event.preventDefault();
+                        if (!revealActiveTranslation()) {
+                            setActiveLine(activeIndex + 1);
+                        }
                         return;
                     }
 
@@ -2179,6 +2318,10 @@
                     activeIndex = Math.min(Math.max(lineProgress.activeIndex, 0), Math.max(0, maxLineCount - 1));
                 }
                 updateCardStates();
+                applyTranslationVisibility();
+                if (hideTranslationToggle) {
+                    hideTranslationToggle.addEventListener("change", handleHideTranslationChange);
+                }
                 syncScenePadding();
                 updateCamera(false);
                 // PJAX leaves the pointer over the clicked tab/link until it moves.
@@ -2203,6 +2346,9 @@
 
                 cleanup = () => {
                     persistLineProgress();
+                    if (hideTranslationToggle) {
+                        hideTranslationToggle.removeEventListener("change", handleHideTranslationChange);
+                    }
                     if (resizeObserver) {
                         resizeObserver.disconnect();
                     }
@@ -2260,11 +2406,13 @@
                 studyShortcutsButton.removeEventListener("click", openShortcuts);
                 studyThemeButton.removeEventListener("click", openThemePicker);
                 themePicker.destroy();
+                noticeBoard.destroy();
                 shortcutsClose.removeEventListener("click", closeShortcuts);
                 shortcutsDialog.removeEventListener("click", handleShortcutsBackdrop);
                 shortcutsDialog.removeEventListener("close", restoreMenuFocus);
                 document.removeEventListener("click", handleMenuOutsideClick);
                 document.removeEventListener("keydown", handleMenuKeydown, true);
+                completionCelebrationToggle.removeEventListener("change", handleCompletionCelebrationChange);
                 shortcutsDialog.close();
                 if (fullscreenToggle) {
                     fullscreenToggle.removeEventListener("click", handleFullscreenToggle);

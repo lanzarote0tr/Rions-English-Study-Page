@@ -52,7 +52,7 @@ class ApplicationContractTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertRegex(
             html,
-            r'class="study-mode-button active"[^>]*>필기</a>',
+            r'class="study-mode-button active"[^>]*>(?:<svg[^>]*>.*?</svg>)?필기</a>',
         )
 
         legacy_response = self.client.get(f"/practice/{encoded_path}")

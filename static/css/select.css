@@ -47,7 +47,7 @@ body.page-select {
     overflow: hidden;
     background: var(--surface-color);
     opacity: 1;
-    transition: opacity var(--page-transition-normal) ease;
+    transition: opacity var(--motion-slow) ease;
 }
 
 .select-container.is-menu-transitioning {
@@ -93,8 +93,8 @@ body.page-select {
     display: flex;
     flex-direction: column;
     box-sizing: border-box;
-    transition: opacity var(--motion-exit) ease,
-        transform var(--page-transition-normal) var(--page-transition-ease);
+    transition: opacity var(--motion-fast) ease,
+        transform var(--motion-slow) var(--motion-ease);
 }
 
 .select-content-current {
@@ -113,11 +113,11 @@ body.page-select {
 .select-content-crossfade.is-crossfading .select-content-next {
     opacity: 1;
     transform: translateY(0);
-    transition-duration: var(--page-transition-fast), var(--page-transition-normal);
+    transition-duration: var(--motion-ui), var(--motion-slow);
 }
 
 .select-content-crossfade.is-crossfading .select-content-next .file-list li {
-    animation: menu-item-reveal 280ms var(--page-transition-ease) both;
+    animation: menu-item-reveal var(--motion-ui) var(--motion-ease) both;
     animation-delay: var(--item-delay, 0ms);
 }
 
@@ -133,7 +133,7 @@ body.page-select {
     flex-shrink: 0;
     gap: 18px;
     margin-bottom: 22px;
-    transition: opacity var(--page-transition-fast) ease, transform var(--page-transition-fast) var(--page-transition-ease);
+    transition: opacity var(--motion-ui) ease, transform var(--motion-ui) var(--motion-ease);
 }
 
 .navigation {
@@ -170,7 +170,7 @@ body.page-select {
 .breadcrumbs a {
     color: var(--text-color-light);
     text-decoration: none;
-    transition: color 0.2s ease;
+    transition: color var(--motion-fast) ease;
 }
 
 .breadcrumbs a:first-child {
@@ -182,13 +182,26 @@ body.page-select {
     color: var(--accent-color);
 }
 
+.breadcrumbs a {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+
 .breadcrumbs span {
-    color: var(--border-color);
+    display: inline-flex;
+    color: var(--upcoming-color);
+}
+
+.breadcrumbs span .icon {
+    width: 14px;
+    height: 14px;
 }
 
 .select-theme-control {
     display: inline-flex;
     align-items: center;
+    gap: 8px;
     flex: 0 0 auto;
     min-height: 34px;
     padding-left: 16px;
@@ -201,14 +214,13 @@ body.page-select {
     padding: 14px 0;
     border-top: 1px solid var(--border-color);
     border-bottom: 1px solid var(--border-color);
-    transition: opacity var(--page-transition-fast) ease, transform var(--page-transition-fast) var(--page-transition-ease);
+    transition: opacity var(--motion-ui) ease, transform var(--motion-ui) var(--motion-ease);
 }
 
-.upload-toggle::before {
-    content: "+";
-    font-size: 1.1rem;
-    font-weight: 400;
-    line-height: 1;
+.upload-toggle .icon,
+.create-button .icon {
+    width: 17px;
+    height: 17px;
 }
 
 .create-panel {
@@ -263,16 +275,19 @@ body.page-select {
     font-size: 0.86rem;
 }
 
-.create-form.submitting {
-    opacity: 0.65;
-    pointer-events: none;
-}
-
 .create-status {
     min-height: 18px;
     margin: -2px 0 0;
     color: var(--text-color-light);
     font-size: 0.82rem;
+}
+
+.create-status:not(:empty) {
+    animation: status-reveal var(--motion-ui) var(--motion-ease);
+}
+
+@keyframes status-reveal {
+    from { opacity: 0; transform: translateY(-3px); }
 }
 
 .create-status[data-tone="success"] {
@@ -317,7 +332,7 @@ body.page-select {
     display: flex;
     min-width: 0;
     margin: 0;
-    transition: opacity var(--page-transition-fast) ease, transform var(--page-transition-fast) var(--page-transition-ease);
+    transition: opacity var(--motion-ui) ease, transform var(--motion-ui) var(--motion-ease);
 }
 
 .folder-item-container,
@@ -328,7 +343,7 @@ body.page-select {
     border: 1px solid var(--border-color);
     border-radius: 8px;
     background: var(--surface-soft);
-    transition: background-color 0.2s ease;
+    transition: background-color var(--motion-fast) ease, transform var(--motion-fast) var(--motion-ease);
 }
 
 .folder-item-container {
@@ -337,9 +352,22 @@ body.page-select {
     background: var(--folder-bg);
 }
 
-.folder-item-container:hover,
-.file-item-container:hover {
-    background: var(--surface-muted);
+@media (hover: hover) {
+    .folder-item-container:hover,
+    .file-item-container:hover {
+        background: var(--surface-muted);
+    }
+}
+
+.folder-item-container:active {
+    transform: scale(0.985);
+}
+
+/* Personal items fade out before the list crossfades to its new state. */
+.file-list li.is-removing {
+    opacity: 0;
+    transform: scale(0.96);
+    transition-duration: var(--motion-fast);
 }
 
 .item-link {
@@ -366,6 +394,12 @@ body.page-select {
     border-radius: 12px;
     background: color-mix(in srgb, var(--surface-color) 52%, transparent);
     font-size: 1rem;
+}
+
+.item-link > span .icon {
+    width: 20px;
+    height: 20px;
+    color: var(--text-color-light);
 }
 
 .folder-item,
@@ -403,6 +437,10 @@ body.page-select {
 }
 
 .delete-local-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
     flex: 0 0 auto;
     min-width: 52px;
     min-height: 38px;
@@ -414,12 +452,14 @@ body.page-select {
     cursor: pointer;
     font-size: 0.8rem;
     font-weight: 700;
-    transition: color 0.2s ease, border-color 0.2s ease, background-color 0.2s ease;
+    transition: color var(--motion-fast) ease, border-color var(--motion-fast) ease, background-color var(--motion-fast) ease;
 }
 
-.delete-local-button:hover {
-    border-color: color-mix(in srgb, var(--incorrect-color) 25%, transparent);
-    background: var(--incorrect-bg);
+@media (hover: hover) {
+    .delete-local-button:hover {
+        border-color: color-mix(in srgb, var(--incorrect-color) 25%, transparent);
+        background: var(--incorrect-bg);
+    }
 }
 
 .empty-folder-item {
@@ -431,15 +471,6 @@ body.page-select {
     align-items: center;
     justify-content: center;
     min-height: 100px;
-}
-
-.select-container.is-menu-leaving .file-list li,
-.file-list li.menu-item-enter {
-    opacity: 0;
-}
-
-.file-list li.menu-item-enter.is-visible {
-    opacity: 1;
 }
 
 .select-container.is-study-opening {
@@ -467,15 +498,15 @@ body.page-select {
 .select-container.is-study-opening .file-list li.is-study-source-card {
     opacity: 1;
     transform: scale(1.1);
-    transition: opacity var(--page-transition-fast) ease,
-        transform var(--page-transition-normal) cubic-bezier(0.34, 1.7, 0.3, 1);
+    transition: opacity var(--motion-ui) ease,
+        transform var(--motion-slow) var(--motion-ease);
 }
 
 .select-container.is-study-committing .file-list li.is-study-source-card {
     opacity: 0;
     transform: scale(1.03);
-    transition: opacity var(--page-transition-fast) ease,
-        transform var(--page-transition-fast) ease;
+    transition: opacity var(--motion-ui) ease,
+        transform var(--motion-ui) ease;
 }
 
 .page-select.study-launching .app-header,
@@ -484,7 +515,8 @@ body.page-select {
     transform: translateY(-100%);
 }
 
-.page-select #page-root.select-enter .select-container {
+.page-select #page-root.select-enter .select-container,
+.page-select #page-root.select-enter .floating-profile {
     opacity: 0;
 }
 
@@ -498,7 +530,7 @@ body.page-select {
     right: clamp(20px, 3vw, 48px);
     bottom: clamp(20px, 3vw, 42px);
     z-index: 30;
-    transition: opacity var(--page-transition-fast) ease;
+    transition: opacity var(--motion-ui) ease;
 }
 
 .profile-pic {
@@ -509,7 +541,7 @@ body.page-select {
     object-fit: cover;
     cursor: pointer;
     box-shadow: 0 10px 24px var(--shadow-strong);
-    transition: transform 0.22s ease, box-shadow 0.22s ease;
+    transition: transform var(--motion-fast) ease, box-shadow var(--motion-fast) ease;
 }
 
 .profile-pic:hover {
@@ -538,7 +570,7 @@ body.page-select {
     transform: translateY(6px) scale(0.98);
     transform-origin: bottom right;
     transition: opacity var(--motion-ui) ease,
-        transform var(--motion-ui) var(--page-transition-ease), visibility var(--motion-ui);
+        transform var(--motion-ui) var(--motion-ease), visibility var(--motion-ui);
 }
 
 .profile-info .bold {
@@ -567,6 +599,10 @@ body.page-select {
 .format-copy-status {
     color: var(--text-color-light);
     font-size: 0.78rem;
+}
+
+.format-copy-status:not(:empty) {
+    animation: status-reveal var(--motion-ui) var(--motion-ease);
 }
 
 .format-prompt {

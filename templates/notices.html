@@ -1,0 +1,25 @@
+{# Notice board dialog shared by the select and study pages; core.js setupNotices() wires it. #}
+{% from "icons.html" import icon %}
+<dialog class="dialog dialog-wide notices-dialog" id="noticesDialog" aria-labelledby="noticesTitle" data-latest-notice="{{ notices[0]['id'] if notices else '' }}">
+    <div class="dialog-header">
+        <h2 id="noticesTitle">공지사항</h2>
+        <button type="button" class="btn btn-sm btn-icon-only" data-notice-close aria-label="닫기" title="닫기">{{ icon("x") }}</button>
+    </div>
+    <div class="dialog-body notices-body">
+        {% for notice in notices %}
+        <article class="notice">
+            <header class="notice-header">
+                <h3>{{ notice["title"] }}</h3>
+                <time datetime="{{ notice['date'] }}">{{ notice["date"] }}</time>
+            </header>
+            <ul>
+                {% for item in notice["items"] %}
+                <li>{{ item }}</li>
+                {% endfor %}
+            </ul>
+        </article>
+        {% else %}
+        <p>아직 공지사항이 없습니다.</p>
+        {% endfor %}
+    </div>
+</dialog>

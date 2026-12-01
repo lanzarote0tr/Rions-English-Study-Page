@@ -14,11 +14,13 @@
     const hasLocalNameConflict = core.local.hasNameConflict;
     const removeLocalFolder = core.local.removeFolder;
 
-    function renderLocalItems(currentPath) {
-        const list = document.querySelector(".file-list ul");
+    // Idempotent so navigation can render into the incoming page before its crossfade.
+    function renderLocalItems(root, currentPath) {
+        const list = root.querySelector(".file-list ul");
         if (!list) {
             return;
         }
+        list.querySelectorAll(".local-item").forEach((item) => item.remove());
 
         const library = loadLocalLibrary();
         const parent = normalizePath(currentPath);
@@ -40,9 +42,9 @@
             <li class="local-item">
                 <div class="folder-item-container">
                     <a class="item-link folder-item" href="/select/${encodePath(folder.path)}">
-                        <span>📁</span> ${escapeHtml(folder.name)}
+                        <span>${core.icon("folder")}</span> ${escapeHtml(folder.name)}
                     </a>
-                    <button type="button" class="delete-local-button" data-local-delete="folder" data-local-path="${escapeHtml(folder.path)}">삭제</button>
+                    <button type="button" class="delete-local-button" data-local-delete="folder" data-local-path="${escapeHtml(folder.path)}" aria-label="${escapeHtml(folder.name)} 삭제">${core.icon("trash")}삭제</button>
                 </div>
             </li>
         `).join("");
@@ -53,9 +55,9 @@
                     <div class="file-title">${escapeHtml(text.name)}</div>
                     <div class="file-actions">
                         <a class="btn btn-primary action-button study-button" href="/study/${localTextPrefix}${encodePath(text.path)}">
-                            <span>📚</span> 공부
+                            ${core.icon("book-open")}공부
                         </a>
-                        <button type="button" class="delete-local-button" data-local-delete="text" data-local-path="${escapeHtml(text.path)}">삭제</button>
+                        <button type="button" class="delete-local-button" data-local-delete="text" data-local-path="${escapeHtml(text.path)}" aria-label="${escapeHtml(text.name)} 삭제">${core.icon("trash")}삭제</button>
                     </div>
                 </div>
             </li>
@@ -66,6 +68,7 @@
 
     window.EnglishStudyPages = window.EnglishStudyPages || {};
     window.EnglishStudyPages.select = {
+        renderLocalItems,
         init() {
             if (document.body.dataset.page !== "select") {
                 return () => {};
@@ -98,7 +101,31 @@
             const currentPath = normalizePath(pageRoot ? pageRoot.dataset.currentPath || "" : "");
 
             applyTheme(settings);
-            renderLocalItems(currentPath);
+            renderLocalItems(document, currentPath);
+            const breadcrumbs = pageRoot ? pageRoot.querySelector(".breadcrumbs") : null;
+            if (breadcrumbs) {
+                // Long paths keep the current folder in view.
+                breadcrumbs.scrollLeft = breadcrumbs.scrollWidth;
+            }
+            const noticeBoard = pageRoot ? core.notices.setup(pageRoot) : null;
+            let pendingDelete = null;
+            let copyStatusTimer = null;
+            const deleteDialogs = pageRoot ? {
+                folder: core.dialog.confirm({
+                    container: pageRoot,
+                    title: "개인 폴더 삭제",
+                    description: "이 개인 폴더와 안의 개인 텍스트를 삭제합니다. 삭제한 내용은 되돌릴 수 없습니다.",
+                    confirmLabel: "삭제",
+                    onConfirm: confirmDeleteLocalItem,
+                }),
+                text: core.dialog.confirm({
+                    container: pageRoot,
+                    title: "개인 텍스트 삭제",
+                    description: "이 개인 텍스트를 삭제합니다. 삭제한 내용은 되돌릴 수 없습니다.",
+                    confirmLabel: "삭제",
+                    onConfirm: confirmDeleteLocalItem,
+                }),
+            } : null;
 
             function toggleProfile(event) {
                 event.stopPropagation();
@@ -119,6 +146,9 @@
                 if (!createStatus) {
                     return;
                 }
+                // Empty first so the reveal animation replays for each new message.
+                createStatus.textContent = "";
+                void createStatus.offsetWidth;
                 createStatus.textContent = message;
                 createStatus.dataset.tone = tone;
             }
@@ -207,29 +237,37 @@
 
             function handleDeleteLocalItem(event) {
                 const button = event.target.closest("[data-local-delete]");
-                if (!button) {
+                if (!button || !deleteDialogs) {
                     return;
                 }
 
                 event.preventDefault();
-                const type = button.dataset.localDelete;
-                const path = normalizePath(button.dataset.localPath || "");
+                const type = button.dataset.localDelete === "folder" ? "folder" : "text";
+                pendingDelete = {
+                    type,
+                    path: normalizePath(button.dataset.localPath || ""),
+                    item: button.closest("li"),
+                };
+                deleteDialogs[type].open();
+            }
+
+            function confirmDeleteLocalItem() {
+                if (!pendingDelete) {
+                    return;
+                }
+                const { type, path, item } = pendingDelete;
+                pendingDelete = null;
                 const library = loadLocalLibrary();
                 if (type === "folder") {
-                    if (!window.confirm("이 개인 폴더와 안의 개인 텍스트를 삭제할까요?")) {
-                        return;
-                    }
                     removeLocalFolder(library, path);
-                    setCreateStatus("개인 폴더를 삭제했습니다.", "success");
-                } else if (type === "text") {
-                    if (!window.confirm("이 개인 텍스트를 삭제할까요?")) {
-                        return;
-                    }
+                } else {
                     delete library.texts[path];
-                    setCreateStatus("개인 텍스트를 삭제했습니다.", "success");
                 }
                 saveLocalLibrary(library);
-                refreshCurrentFolder();
+                if (item) {
+                    item.classList.add("is-removing");
+                }
+                window.setTimeout(refreshCurrentFolder, core.motion.duration("--motion-fast"));
             }
 
             function showFormatGuide() {
@@ -238,6 +276,21 @@
                         formatCopyStatus.textContent = "";
                     }
                     formatGuideModal.showModal();
+                }
+            }
+
+            function showCopyStatus(message, copied) {
+                formatCopyStatus.textContent = "";
+                void formatCopyStatus.offsetWidth;
+                formatCopyStatus.textContent = message;
+                const iconUse = copyFormatPrompt.querySelector("use");
+                iconUse.setAttribute("href", copied ? "#icon-check" : "#icon-copy");
+                window.clearTimeout(copyStatusTimer);
+                if (copied) {
+                    copyStatusTimer = window.setTimeout(() => {
+                        formatCopyStatus.textContent = "";
+                        iconUse.setAttribute("href", "#icon-copy");
+                    }, 2000);
                 }
             }
 
@@ -250,11 +303,11 @@
                         throw new Error("Clipboard unavailable");
                     }
                     await navigator.clipboard.writeText(aiFormatPrompt.value);
-                    formatCopyStatus.textContent = "복사했습니다.";
+                    showCopyStatus("복사했습니다.", true);
                 } catch (error) {
                     aiFormatPrompt.focus();
                     aiFormatPrompt.select();
-                    formatCopyStatus.textContent = "전체 선택했어요. 기기의 복사 기능으로 복사해 주세요.";
+                    showCopyStatus("전체 선택했어요. 기기의 복사 기능으로 복사해 주세요.", false);
                 }
             }
 
@@ -351,6 +404,14 @@
                 hideFormatGuide();
                 closeUploadPanel();
                 document.removeEventListener("click", handleDeleteLocalItem);
+                window.clearTimeout(copyStatusTimer);
+                if (deleteDialogs) {
+                    deleteDialogs.folder.destroy();
+                    deleteDialogs.text.destroy();
+                }
+                if (noticeBoard) {
+                    noticeBoard.destroy();
+                }
             };
         },
     };

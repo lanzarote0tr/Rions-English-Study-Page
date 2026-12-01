@@ -12,14 +12,7 @@
         }
     }
 
-    function textSignature(text) {
-        let hash = 2166136261;
-        for (let index = 0; index < text.length; index += 1) {
-            hash ^= text.charCodeAt(index);
-            hash = Math.imul(hash, 16777619);
-        }
-        return `${text.length}:${(hash >>> 0).toString(16)}`;
-    }
+    const textSignature = window.EnglishStudy.text.signature;
 
     function normalizeAnnotations(items, textLength) {
         if (!Array.isArray(items)) {
@@ -72,6 +65,25 @@
         return `${type}-${Date.now()}-${Math.random().toString(16).slice(2)}`;
     }
 
+    const toolIcons = {
+        underline: "underline",
+        highlight: "highlighter",
+        box: "box",
+        remove: "eraser",
+        clear: "trash",
+    };
+
+    function toolButton(action, label, shortcut, pressable) {
+        return `<button type="button" class="annotation-tool" data-annotation-action="${action}" aria-keyshortcuts="${shortcut}" title="${label} (${shortcut})"${pressable ? ' aria-pressed="false"' : ""} disabled>`
+            + `${window.EnglishStudy.icon(toolIcons[action])}${label}</button>`;
+    }
+
+    function overlaps(annotation, range) {
+        return annotation.start < range.end && annotation.end > range.start;
+    }
+
+    const motion = window.EnglishStudy.motion;
+
     function createController(options) {
         const {
             textDisplay,
@@ -85,6 +97,7 @@
         let selectedRange = null;
         let editingAnnotationId = null;
         let notePositionFrame = null;
+        let pendingRender = null;
         let noteResizeObserver = null;
         let activeSentence = -1;
         // Trim surrounding whitespace so the sentence background hugs the words.
@@ -102,12 +115,15 @@
 
         switchContainer.innerHTML = `
             <div class="annotation-toolbar" role="toolbar" aria-label="필기 도구">
-                <button type="button" class="btn btn-sm annotation-tool-underline" data-annotation-action="underline" aria-keyshortcuts="U">밑줄 <kbd>U</kbd></button>
-                <button type="button" class="btn btn-sm annotation-tool-highlight" data-annotation-action="highlight" aria-keyshortcuts="H">하이라이트 <kbd>H</kbd></button>
-                <button type="button" class="btn btn-sm annotation-tool-box" data-annotation-action="box" aria-keyshortcuts="S">네모 치기 <kbd>S</kbd></button>
-                <span class="annotation-toolbar-divider" aria-hidden="true"></span>
-                <button type="button" class="btn btn-sm" data-annotation-action="remove" aria-keyshortcuts="D">선택 필기 지우기 <kbd>D</kbd></button>
-                <button type="button" class="btn btn-sm" data-annotation-action="clear" aria-keyshortcuts="Shift+D">전체 지우기 <kbd>Shift+D</kbd></button>
+                <div class="annotation-tool-group">
+                    ${toolButton("underline", "밑줄", "U", true)}
+                    ${toolButton("highlight", "하이라이트", "H", true)}
+                    ${toolButton("box", "네모", "S", true)}
+                </div>
+                <div class="annotation-tool-group">
+                    ${toolButton("remove", "선택 지우기", "D", false)}
+                    ${toolButton("clear", "전체 지우기", "Alt+D", false)}
+                </div>
             </div>
             <dialog class="dialog" id="annotationNoteDialog" aria-labelledby="annotationNoteTitle">
                 <div class="dialog-header">
@@ -126,6 +142,7 @@
         `;
 
         const toolbar = switchContainer.querySelector(".annotation-toolbar");
+        const toolButtons = [...toolbar.querySelectorAll("[data-annotation-action]")];
         const noteDialog = switchContainer.querySelector("#annotationNoteDialog");
         const noteForm = switchContainer.querySelector("#annotationNoteForm");
         const noteInput = switchContainer.querySelector("#annotationNoteInput");
@@ -195,7 +212,11 @@
         }
 
 
-        function renderText() {
+        function renderText(enteringIds = new Set(), enteringNoteIds = new Set()) {
+            if (pendingRender !== null) {
+                window.clearTimeout(pendingRender);
+                pendingRender = null;
+            }
             textDisplay.textContent = "";
             if (!text) {
                 return;
@@ -230,7 +251,18 @@
                     segment.dataset.sentence = String(sentenceIndex);
                     segment.classList.toggle("annotation-sentence-active", sentenceIndex === activeSentence);
                 }
-                active.forEach((annotation) => segment.classList.add(`annotation-${annotation.type}`));
+                active.forEach((annotation) => {
+                    segment.classList.add(`annotation-${annotation.type}`);
+                    if (annotation.start === start) {
+                        segment.classList.add(`annotation-${annotation.type}-start`);
+                    }
+                    if (annotation.end === end) {
+                        segment.classList.add(`annotation-${annotation.type}-end`);
+                    }
+                    if (enteringIds.has(annotation.id)) {
+                        segment.classList.add(`annotation-enter-${annotation.type}`);
+                    }
+                });
                 const editable = active.filter((annotation) => noteTypes.has(annotation.type));
                 if (editable.length) {
                     segment.dataset.annotationNoteIds = editable.map((annotation) => annotation.id).join(",");
@@ -253,6 +285,9 @@
                 groupAnnotations.forEach((annotation) => {
                     const note = document.createElement("small");
                     note.className = `annotation-note annotation-note-${annotation.type}`;
+                    if (enteringNoteIds.has(annotation.id)) {
+                        note.classList.add("annotation-note-enter");
+                    }
                     note.dataset.annotationNoteId = annotation.id;
                     note.textContent = annotation.note;
                     note.title = "클릭해서 메모 수정";
@@ -261,6 +296,64 @@
                 textDisplay.appendChild(group);
             });
             scheduleNotePosition();
+            updateToolbarState();
+        }
+
+        // Data is already saved; only the re-render waits so leave animations can play.
+        // Leave animations in study.css run for --motion-ui.
+        function renderAfterLeave() {
+            if (pendingRender !== null) {
+                window.clearTimeout(pendingRender);
+                pendingRender = null;
+            }
+            const leaveDuration = motion.duration("--motion-ui");
+            if (!leaveDuration) {
+                renderText();
+                return;
+            }
+            pendingRender = window.setTimeout(() => renderText(), leaveDuration);
+        }
+
+        function removeAnnotations(removed) {
+            if (!removed.length) {
+                return;
+            }
+            const removedIds = new Set(removed.map((annotation) => annotation.id));
+            annotations = annotations.filter((annotation) => !removedIds.has(annotation.id));
+            persistAnnotations();
+            textDisplay.querySelectorAll(".annotation-segment").forEach((segment) => {
+                const range = {
+                    start: Number(segment.dataset.annotationStart),
+                    end: Number(segment.dataset.annotationEnd),
+                };
+                removed.forEach((annotation) => {
+                    if (overlaps(annotation, range)) {
+                        segment.classList.add(`annotation-leave-${annotation.type}`);
+                    }
+                });
+            });
+            textDisplay.querySelectorAll(".annotation-note").forEach((note) => {
+                if (removedIds.has(note.dataset.annotationNoteId)) {
+                    note.classList.add("annotation-note-leave");
+                }
+            });
+            updateToolbarState();
+            renderAfterLeave();
+        }
+
+        function updateToolbarState() {
+            const touched = selectedRange ? annotations.filter((annotation) => overlaps(annotation, selectedRange)) : [];
+            toolButtons.forEach((button) => {
+                const action = button.dataset.annotationAction;
+                if (annotationTypes.has(action)) {
+                    button.disabled = !selectedRange;
+                    button.setAttribute("aria-pressed", String(touched.some((annotation) => annotation.type === action)));
+                } else if (action === "remove") {
+                    button.disabled = !touched.length;
+                } else if (action === "clear") {
+                    button.disabled = !annotations.length;
+                }
+            });
         }
 
         function boundaryFromDisplay(offset) {
@@ -298,23 +391,26 @@
             return offset <= 0 ? start : end;
         }
 
-        function captureSelection() {
+        function readSelectionRange() {
             const selection = window.getSelection();
             if (!selection || selection.rangeCount === 0 || selection.isCollapsed) {
-                selectedRange = null;
-                return;
+                return null;
             }
             const range = selection.getRangeAt(0);
             const start = selectionOffset(range.startContainer, range.startOffset);
             const end = selectionOffset(range.endContainer, range.endOffset);
             if (start === null || end === null || start === end) {
-                selectedRange = null;
-                return;
+                return null;
             }
-            selectedRange = {
+            return {
                 start: Math.max(0, Math.min(start, end)),
                 end: Math.min(text.length, Math.max(start, end)),
             };
+        }
+
+        function captureSelection() {
+            selectedRange = readSelectionRange();
+            updateToolbarState();
         }
 
         function clearSelection() {
@@ -323,6 +419,7 @@
             if (selection) {
                 selection.removeAllRanges();
             }
+            updateToolbarState();
         }
 
         function findAnnotation(annotationId) {
@@ -357,14 +454,14 @@
             return noteDialog.open || clearDialog.isOpen();
         }
 
+        // Applying a tool where the same tool is already used toggles it off.
         function applyAnnotation(type) {
             if (!selectedRange) {
                 return;
             }
-            const overlapsSameType = annotations.some((annotation) => annotation.type === type
-                && annotation.start < selectedRange.end
-                && annotation.end > selectedRange.start);
-            if (overlapsSameType) {
+            const sameType = annotations.filter((annotation) => annotation.type === type && overlaps(annotation, selectedRange));
+            if (sameType.length) {
+                removeAnnotations(sameType);
                 clearSelection();
                 return;
             }
@@ -378,26 +475,19 @@
             annotations.push(annotation);
             annotations.sort((left, right) => left.start - right.start || left.end - right.end);
             persistAnnotations();
-            renderText();
+            renderText(new Set([annotation.id]));
             clearSelection();
-            if (noteTypes.has(type)) {
-                openNoteEditor(annotation.id);
-            }
         }
 
         function removeSelectedAnnotations() {
             if (!selectedRange) {
                 return;
             }
-            const previousLength = annotations.length;
-            annotations = annotations.filter((annotation) => (
-                annotation.end <= selectedRange.start || annotation.start >= selectedRange.end
-            ));
-            if (annotations.length === previousLength) {
+            const touched = annotations.filter((annotation) => overlaps(annotation, selectedRange));
+            if (!touched.length) {
                 return;
             }
-            persistAnnotations();
-            renderText();
+            removeAnnotations(touched);
             clearSelection();
         }
 
@@ -410,10 +500,7 @@
         }
 
         function clearAllAnnotations() {
-            annotations = [];
-            persistAnnotations();
-            renderText();
-            clearSelection();
+            removeAnnotations([...annotations]);
         }
 
         function handleToolbarPointerDown(event) {
@@ -483,10 +570,23 @@
                 closeNoteEditor();
                 return;
             }
+            const hadNote = Boolean(annotation.note);
             annotation.note = noteInput.value.trim().slice(0, 160);
             persistAnnotations();
-            renderText();
             closeNoteEditor();
+            if (!annotation.note && hadNote) {
+                fadeOutNote(annotation.id);
+                return;
+            }
+            renderText(new Set(), hadNote ? new Set() : new Set([annotation.id]));
+        }
+
+        function fadeOutNote(annotationId) {
+            const note = textDisplay.querySelector(`[data-annotation-note-id="${CSS.escape(annotationId)}"]`);
+            if (note) {
+                note.classList.add("annotation-note-leave");
+            }
+            renderAfterLeave();
         }
 
         function handleNoteDelete() {
@@ -497,8 +597,8 @@
             }
             annotation.note = "";
             persistAnnotations();
-            renderText();
             closeNoteEditor();
+            fadeOutNote(annotation.id);
         }
 
         renderText();
@@ -535,6 +635,9 @@
                 }
                 if (notePositionFrame !== null) {
                     window.cancelAnimationFrame(notePositionFrame);
+                }
+                if (pendingRender !== null) {
+                    window.clearTimeout(pendingRender);
                 }
                 closeNoteEditor();
                 clearDialog.destroy();

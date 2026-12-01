@@ -15,6 +15,7 @@
     <link rel="stylesheet" href="{{ static_asset('css/study.css') }}">
 </head>
 <body class="{% block body_class %}{% endblock %}" data-page="{% block page_key %}{% endblock %}">
+    {% from "icons.html" import sprite %}{{ sprite() }}
     {% block body %}{% endblock %}
     <script src="{{ static_asset('js/core.js') }}"></script>
     <script src="{{ static_asset('js/select.js') }}"></script>

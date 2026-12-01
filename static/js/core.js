@@ -13,6 +13,8 @@
         practiceWordHint: false,
         fillPreview: false,
         fillFirstLetter: false,
+        lineHideTranslation: false,
+        completionCelebration: true,
     };
 
     function readJson(storage, key, fallback) {
@@ -47,6 +49,20 @@
         document.documentElement.dataset.theme = resolveTheme(settings);
     }
 
+    // One crossfade for the whole page instead of each surface fading at its own speed.
+    function applyThemeWithTransition(settings) {
+        if (typeof document.startViewTransition !== "function" || reducedMotion.matches) {
+            applyTheme(settings);
+            return;
+        }
+        document.startViewTransition(() => applyTheme(settings));
+    }
+
+    // Symbols live in the sprite in base.html, outside #page-root, so they survive page swaps.
+    function icon(name) {
+        return `<svg class="icon" aria-hidden="true"><use href="#icon-${name}"></use></svg>`;
+    }
+
     function createThemePicker(options) {
         const { container, settings, onChange, onClose } = options;
         const dialog = document.createElement("dialog");
@@ -55,7 +71,7 @@
         dialog.innerHTML = `
             <div class="dialog-header">
                 <h2>테마</h2>
-                <button type="button" class="btn btn-sm" data-theme-close>닫기</button>
+                <button type="button" class="btn btn-sm btn-icon-only" data-theme-close aria-label="닫기" title="닫기">${icon("x")}</button>
             </div>
             <div class="dialog-body">
                 <div class="theme-grid" role="radiogroup" aria-label="테마 선택">
@@ -112,7 +128,7 @@
             }
             settings.theme = radio.value;
             saveSettings(settings);
-            applyTheme(settings);
+            applyThemeWithTransition(settings);
             if (typeof onChange === "function") {
                 onChange(settings.theme);
             }
@@ -277,6 +293,16 @@
         return "notes";
     }
 
+    // Short content fingerprint so saved study state is dropped when a text changes.
+    function textSignature(text) {
+        let hash = 2166136261;
+        for (let index = 0; index < text.length; index += 1) {
+            hash ^= text.charCodeAt(index);
+            hash = Math.imul(hash, 16777619);
+        }
+        return `${text.length}:${(hash >>> 0).toString(16)}`;
+    }
+
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
     function motionDuration(property) {
@@ -397,7 +423,79 @@
         };
     }
 
+    const noticeSeenKey = "englishStudyNoticeSeen";
+
+    // Wires the notices.html dialog inside `root`; the unread dot shows until the newest notice is opened.
+    function setupNotices(root, { onOpen } = {}) {
+        const dialog = root.querySelector("#noticesDialog");
+        const openButtons = [...root.querySelectorAll("[data-notice-open]")];
+        if (!dialog) {
+            return { isOpen: () => false, destroy() {} };
+        }
+        const closeButton = dialog.querySelector("[data-notice-close]");
+        const latest = dialog.dataset.latestNotice || "";
+
+        function syncUnread() {
+            let seen = "";
+            try {
+                seen = localStorage.getItem(noticeSeenKey) || "";
+            } catch (error) {
+                // Blocked storage only means the dot cannot be remembered.
+            }
+            root.querySelectorAll("[data-notice-unread]").forEach((dot) => {
+                dot.hidden = !latest || seen === latest;
+            });
+        }
+
+        function open() {
+            if (typeof onOpen === "function") {
+                onOpen();
+            }
+            if (!dialog.open) {
+                dialog.showModal();
+            }
+            try {
+                localStorage.setItem(noticeSeenKey, latest);
+            } catch (error) {
+                // See syncUnread.
+            }
+            syncUnread();
+        }
+
+        function close() {
+            if (dialog.open) {
+                dialog.close();
+            }
+        }
+
+        function handleBackdropClick(event) {
+            if (event.target === dialog) {
+                const rect = dialog.getBoundingClientRect();
+                if (event.clientX < rect.left || event.clientX > rect.right
+                    || event.clientY < rect.top || event.clientY > rect.bottom) {
+                    close();
+                }
+            }
+        }
+
+        openButtons.forEach((button) => button.addEventListener("click", open));
+        closeButton.addEventListener("click", close);
+        dialog.addEventListener("click", handleBackdropClick);
+        syncUnread();
+
+        return {
+            isOpen: () => dialog.open,
+            destroy() {
+                openButtons.forEach((button) => button.removeEventListener("click", open));
+                closeButton.removeEventListener("click", close);
+                dialog.removeEventListener("click", handleBackdropClick);
+                close();
+            },
+        };
+    }
+
     window.EnglishStudy = {
+        icon,
         motion: {
             reduced: () => reducedMotion.matches,
             duration: motionDuration,
@@ -405,6 +503,9 @@
         },
         dialog: {
             confirm: createConfirmDialog,
+        },
+        notices: {
+            setup: setupNotices,
         },
         settings: {
             defaults: defaultSettings,
@@ -437,6 +538,7 @@
         text: {
             containsHangul,
             normalizeStudyMode,
+            signature: textSignature,
         },
     };
 

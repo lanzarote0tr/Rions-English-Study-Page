@@ -8,13 +8,11 @@
     --app-header-title-size: clamp(1.16rem, 0.96rem + 0.7vw, 1.56rem);
     --app-header-title-mobile-size: 1.02rem;
     --app-header-title-line-height: 1.3;
-    --motion-exit: 160ms;
+    /* One motion scale for the whole app: fast = hover/press/exit, ui = components, slow = layout and pages. */
+    --motion-fast: 160ms;
     --motion-ui: 240ms;
-    --motion-line: 300ms;
-    --motion-line-ease: cubic-bezier(0.2, 0.72, 0.16, 1);
-    --page-transition-fast: 220ms;
-    --page-transition-normal: 400ms;
-    --page-transition-ease: cubic-bezier(0.22, 1, 0.36, 1);
+    --motion-slow: 400ms;
+    --motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* Themes: every palette defines the same tokens. Selectors are not bound to <html>
@@ -102,7 +100,13 @@ body {
     font-family: Inter, "Pretendard", "Noto Sans KR", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
-    transition: background-color 0.3s ease, color 0.3s ease;
+}
+
+/* Theme switch crossfade (core.js applyThemeWithTransition). */
+::view-transition-old(root),
+::view-transition-new(root) {
+    animation-duration: var(--motion-ui);
+    animation-timing-function: ease;
 }
 
 button,
@@ -154,16 +158,16 @@ img {
     transform: translateY(0);
     opacity: 1;
     transition:
-        min-height var(--page-transition-normal) var(--page-transition-ease),
-        padding var(--page-transition-normal) var(--page-transition-ease),
-        border-color var(--page-transition-fast) ease,
-        background-color 0.3s ease,
-        opacity var(--page-transition-fast) ease,
-        transform var(--page-transition-normal) var(--page-transition-ease);
+        min-height var(--motion-slow) var(--motion-ease),
+        padding var(--motion-slow) var(--motion-ease),
+        border-color var(--motion-ui) ease,
+        background-color var(--motion-ui) ease,
+        opacity var(--motion-ui) ease,
+        transform var(--motion-slow) var(--motion-ease);
 }
 
 .app-header > * {
-    transition: opacity var(--page-transition-fast) ease, transform var(--page-transition-normal) var(--page-transition-ease);
+    transition: opacity var(--motion-ui) ease, transform var(--motion-slow) var(--motion-ease);
 }
 
 .app-header-title {
@@ -209,7 +213,7 @@ img {
     border: 1px solid var(--border-color);
     border-radius: 999px;
     background: var(--surface-muted);
-    transition: background-color 0.2s ease, border-color 0.2s ease;
+    transition: background-color var(--motion-fast) ease, border-color var(--motion-fast) ease;
 }
 
 .slider::before {
@@ -222,7 +226,7 @@ img {
     background: var(--surface-color);
     box-shadow: 0 1px 3px var(--shadow-color);
     content: "";
-    transition: transform var(--motion-ui) var(--page-transition-ease), background-color var(--motion-ui) ease;
+    transition: transform var(--motion-ui) var(--motion-ease), background-color var(--motion-ui) ease;
 }
 
 .switch input:checked + .slider {
@@ -256,14 +260,43 @@ img {
     line-height: 1.2;
     text-decoration: none;
     white-space: nowrap;
-    transition: color 0.2s ease, border-color 0.2s ease, background-color 0.2s ease, transform 0.2s ease, opacity 0.2s ease;
+    transition: color var(--motion-fast) ease, border-color var(--motion-fast) ease, background-color var(--motion-fast) ease, transform var(--motion-fast) ease, opacity var(--motion-fast) ease;
 }
 
-.btn:hover:not(:disabled) {
-    border-color: var(--accent-color);
-    color: var(--accent-color);
-    background: var(--accent-soft);
-    transform: translateY(-1px);
+@media (hover: hover) {
+    .btn:hover:not(:disabled) {
+        border-color: var(--accent-color);
+        color: var(--accent-color);
+        background: var(--accent-soft);
+        transform: translateY(-1px);
+    }
+}
+
+.btn:active:not(:disabled) {
+    transform: scale(0.97);
+}
+
+.icon {
+    width: 1.15em;
+    height: 1.15em;
+    flex: none;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.icon-sprite {
+    position: absolute;
+    width: 0;
+    height: 0;
+    overflow: hidden;
+}
+
+.btn-icon-only {
+    width: 32px;
+    padding: 0;
 }
 
 .btn:disabled {
@@ -330,7 +363,7 @@ img {
     color: var(--text-color);
     background: var(--surface-soft);
     font: inherit;
-    transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+    transition: border-color var(--motion-fast) ease, background-color var(--motion-fast) ease, box-shadow var(--motion-fast) ease;
 }
 
 input.field {
@@ -364,16 +397,50 @@ textarea.field {
     background: var(--surface-color);
     box-shadow: 0 18px 60px var(--shadow-strong);
     text-align: left;
+    /* Must not depend on [open]: the closing fade still renders the dialog after [open] is gone. */
+    flex-direction: column;
+    /* allow-discrete keeps a closing dialog rendered until its fade finishes. */
+    transition:
+        opacity var(--motion-fast) ease,
+        transform var(--motion-fast) var(--motion-ease),
+        overlay var(--motion-fast) allow-discrete,
+        display var(--motion-fast) allow-discrete;
+}
+
+.dialog:not([open]) {
+    opacity: 0;
+    transform: translateY(6px);
 }
 
 .dialog[open] {
     display: flex;
-    flex-direction: column;
-    animation: dialog-reveal var(--motion-ui) var(--page-transition-ease);
+    transition-duration: var(--motion-ui);
+}
+
+@starting-style {
+    .dialog[open] {
+        opacity: 0;
+        transform: translateY(6px);
+    }
 }
 
 .dialog::backdrop {
+    background: rgb(0 0 0 / 0%);
+    transition:
+        background-color var(--motion-fast) ease,
+        overlay var(--motion-fast) allow-discrete,
+        display var(--motion-fast) allow-discrete;
+}
+
+.dialog[open]::backdrop {
     background: rgb(0 0 0 / 22%);
+    transition-duration: var(--motion-ui);
+}
+
+@starting-style {
+    .dialog[open]::backdrop {
+        background: rgb(0 0 0 / 0%);
+    }
 }
 
 .dialog-wide {
@@ -423,9 +490,56 @@ textarea.field {
     margin-top: 4px;
 }
 
-@keyframes dialog-reveal {
-    from { opacity: 0; transform: translateY(6px); }
-    to { opacity: 1; transform: translateY(0); }
+.notice-dot {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    flex: none;
+    border-radius: 50%;
+    background: var(--danger-color);
+}
+
+.notice-dot[hidden] {
+    display: none;
+}
+
+.notices-body {
+    gap: 22px;
+}
+
+.notice + .notice {
+    padding-top: 22px;
+    border-top: 1px solid var(--border-color);
+}
+
+.notice-header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 10px;
+}
+
+.notice-header h3 {
+    margin: 0;
+    font-size: 0.98rem;
+    font-weight: 700;
+}
+
+.notice-header time {
+    flex: none;
+    color: var(--text-color-light);
+    font-size: 0.76rem;
+}
+
+.notice ul {
+    display: grid;
+    gap: 6px;
+    margin: 0;
+    padding-left: 18px;
+    color: var(--text-color-light);
+    font-size: 0.86rem;
+    line-height: 1.65;
 }
 
 .theme-dialog {
@@ -447,7 +561,7 @@ textarea.field {
     border-radius: 12px;
     background: var(--surface-soft);
     cursor: pointer;
-    transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+    transition: border-color var(--motion-fast) ease, box-shadow var(--motion-fast) ease, transform var(--motion-fast) ease;
 }
 
 .theme-option:hover {

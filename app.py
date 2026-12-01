@@ -34,6 +34,24 @@ STATIC_ASSET_FILES = (
 
 SITE_NAME = "Rion's English"
 
+# Newest first. A new id makes the unread dot appear again for every visitor.
+NOTICES = (
+    {
+        "id": "2026-12-01-alt-shortcuts",
+        "date": "2026-12-01",
+        "title": "단축키가 Shift에서 Alt로 바뀌었어요",
+        "items": (
+            "글을 쓰다 대문자를 입력할 때 단축키가 잘못 실행되지 않도록, Shift를 쓰던 조합 단축키를 모두 Alt(Mac은 ⌥)로 바꿨습니다.",
+            "공통: 목록으로 Alt+E, 전체화면 Alt+F, 이전/다음 학습 모드 Alt+, / Alt+.",
+            "필기: 한글 해석 Alt+K, 전체 필기 지우기 Alt+D",
+            "단어 채우기: 한글 해석 Alt+K, 미리보기 Alt+H, 앞글자만 보기 Alt+I, 이전/다음 빈칸 Alt+← / Alt+→",
+            "한줄 해석: 해석 가리기 Alt+K",
+            "U·H·S·D처럼 한 키로 쓰는 단축키와 방향키, Space, Enter, Ctrl+← / →는 그대로입니다.",
+            "전체 목록은 학습 화면 ⋯ 메뉴의 '단축키'에서 볼 수 있습니다.",
+        ),
+    },
+)
+
 
 @app.context_processor
 def _inject_static_assets():
@@ -45,6 +63,7 @@ def _inject_static_assets():
 
     return {
         "site_name": SITE_NAME,
+        "notices": NOTICES,
         "static_asset": static_asset,
         "static_asset_version": version,
     }

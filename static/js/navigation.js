@@ -104,7 +104,7 @@
         } else {
             document.body.classList.remove("korean-visible");
         }
-        await wait(motion.duration("--page-transition-fast"));
+        await wait(motion.duration("--motion-ui"));
     }
 
     function updateBodyFromDocument(nextDocument) {
@@ -126,7 +126,7 @@
         const currentContent = currentContainer.querySelector(".content-wrapper");
         const nextContent = nextContainer.querySelector(".content-wrapper");
         if (!currentContent || !nextContent) {
-            await wait(180);
+            await wait(motion.duration("--motion-ui"));
             return;
         }
 
@@ -152,26 +152,7 @@
         currentContent.classList.add("select-content-transitioning");
         currentContent.offsetHeight;
         stage.classList.add("is-crossfading");
-        await wait(motion.duration("--page-transition-normal"));
-    }
-
-    function animateSelectCardsIn(container) {
-        const items = [...container.querySelectorAll(".file-list li")];
-        items.forEach((item, index) => {
-            item.classList.add("menu-item-enter");
-            item.style.transitionDelay = `${Math.min(index * 25, 100)}ms`;
-        });
-        window.requestAnimationFrame(() => {
-            items.forEach((item) => {
-                item.classList.add("is-visible");
-            });
-        });
-        window.setTimeout(() => {
-            items.forEach((item) => {
-                item.classList.remove("menu-item-enter", "is-visible");
-                item.style.transitionDelay = "";
-            });
-        }, 560);
+        await wait(motion.duration("--motion-slow"));
     }
 
     async function transitionSelectPage(nextDocument, finalUrl) {
@@ -193,6 +174,8 @@
         applyStoredTheme();
         currentRoot.dataset.currentPath = nextRoot.dataset.currentPath || "";
 
+        // Personal items live in localStorage; add them before cloning so they crossfade with the rest.
+        window.EnglishStudyPages.select.renderLocalItems(nextContainer, nextRoot.dataset.currentPath || "");
         currentContainer.classList.add("is-menu-transitioning");
         await crossfadeSelectContent(currentContainer, nextContainer);
 
@@ -225,9 +208,9 @@
         document.body.classList.add("study-launching");
         currentContainer.classList.add("is-study-opening");
         sourceItem.classList.add("is-study-source-card");
-        await wait(motion.duration("--page-transition-normal"));
+        await wait(motion.duration("--motion-slow"));
         currentContainer.classList.add("is-study-committing");
-        await wait(motion.duration("--page-transition-fast"));
+        await wait(motion.duration("--motion-ui"));
 
         nextRoot.classList.add("study-enter");
         currentCleanup();
@@ -238,7 +221,7 @@
         window.requestAnimationFrame(() => {
             insertedRoot.classList.remove("study-enter");
         });
-        await wait(motion.duration("--page-transition-normal"));
+        await wait(motion.duration("--motion-slow"));
         return true;
     }
 
@@ -274,7 +257,7 @@
         motion.positionModeIndicator(sourceLink);
         await closeKoreanPanelBeforeStudyTransition();
         currentRoot.classList.add(`mode-exit-${direction}`);
-        await wait(motion.duration("--motion-exit"));
+        await wait(motion.duration("--motion-fast"));
 
         const oldTabs = currentRoot.querySelector(".study-mode-tabs");
         const indicator = oldTabs && oldTabs.classList.contains("has-mode-indicator")
@@ -310,7 +293,7 @@
                 }
             });
         });
-        await wait(motion.duration("--page-transition-normal"));
+        await wait(motion.duration("--motion-slow"));
         window.EnglishStudyModeTransitioning = false;
         return true;
     }
@@ -344,7 +327,7 @@
         const navChanges = getStudyTextNavChanges(currentRoot, nextRoot);
         applyStudyTextNavChangeClasses(currentRoot, navChanges);
         currentRoot.classList.add(`text-exit-${direction}`);
-        await wait(motion.duration("--motion-exit"));
+        await wait(motion.duration("--motion-fast"));
 
         document.title = nextDocument.title;
         applyStudyTextNavChangeClasses(nextRoot, navChanges);
@@ -360,7 +343,7 @@
                 insertedRoot.classList.remove("nav-change-previous", "nav-change-next");
             });
         });
-        await wait(motion.duration("--page-transition-normal"));
+        await wait(motion.duration("--motion-slow"));
         return true;
     }
 
@@ -382,7 +365,7 @@
 
         document.title = nextDocument.title;
         document.body.classList.add("select-launching");
-        await wait(motion.duration("--page-transition-fast"));
+        await wait(motion.duration("--motion-ui"));
 
         nextRoot.classList.add("select-enter");
         currentCleanup();
@@ -395,7 +378,7 @@
                 insertedRoot.classList.remove("select-enter");
             });
         });
-        await wait(motion.duration("--page-transition-normal"));
+        await wait(motion.duration("--motion-slow"));
         return true;
     }
 

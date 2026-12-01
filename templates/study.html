@@ -5,6 +5,7 @@
 {% block page_key %}study{% endblock %}
 
 {% block body %}
+    {% from "icons.html" import icon %}
     <div id="page-root">
         <div class="main-wrapper">
             <div class="study-container">
@@ -12,19 +13,20 @@
                     <h1 class="app-header-title study-title">{{ text["title"] }}</h1>
                     <div class="study-header-actions">
                         {% if text["parent_dir_path"] %}
-                        <a class="btn app-header-action back-link" id="backLink" href="{{ url_for('select_page', subdirectory=text["parent_dir_path"]) }}">&laquo; 목록으로</a>
+                        <a class="btn app-header-action back-link" id="backLink" href="{{ url_for('select_page', subdirectory=text["parent_dir_path"]) }}">{{ icon("arrow-left") }}목록으로</a>
                         {% else %}
-                        <a class="btn app-header-action back-link" id="backLink" href="{{ url_for('select_page') }}">&laquo; 목록으로</a>
+                        <a class="btn app-header-action back-link" id="backLink" href="{{ url_for('select_page') }}">{{ icon("arrow-left") }}목록으로</a>
                         {% endif %}
                         <details class="study-more" id="studyMore">
                             <summary class="study-more-toggle" id="studyMoreToggle" aria-label="더보기">
-                                <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
-                                    <circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>
-                                </svg>
+                                {{ icon("ellipsis") }}<span class="notice-dot" data-notice-unread hidden></span>
                             </summary>
                             <div class="study-more-panel">
-                                <button type="button" id="studyShortcutsButton" aria-haspopup="dialog" aria-controls="shortcutsDialog">단축키</button>
-                                <button type="button" id="studyThemeButton" aria-haspopup="dialog">테마</button>
+                                <button type="button" data-notice-open aria-haspopup="dialog" aria-controls="noticesDialog">{{ icon("megaphone") }}공지사항<span class="notice-dot" data-notice-unread hidden></span></button>
+                                <button type="button" id="studyShortcutsButton" aria-haspopup="dialog" aria-controls="shortcutsDialog">{{ icon("keyboard") }}단축키</button>
+                                <button type="button" id="studyThemeButton" aria-haspopup="dialog">{{ icon("palette") }}테마</button>
+                                <div class="study-more-separator" role="separator"></div>
+                                <label class="study-more-option">{{ icon("sparkles") }}완료 축하 팝업<span class="switch"><input type="checkbox" id="completionCelebrationToggle"><span class="slider"></span></span></label>
                             </div>
                         </details>
                     </div>
@@ -32,28 +34,28 @@
                 <div class="study-content-row">
                     <div class="study-main-panel">
                         <div id="text-display" class="text-display{% if mode == 'notes' %} annotation-display{% endif %}{% if mode == 'practice' %} practice-display{% endif %}{% if mode == 'line' %} line-translation-display{% endif %}" {% if mode == 'practice' %}tabindex="0"{% endif %}></div>
-                        <button type="button" class="btn btn-icon fullscreen-toggle" id="fullscreenToggle" aria-label="전체화면 전환" title="전체화면">⛶</button>
+                        <button type="button" class="btn btn-icon fullscreen-toggle" id="fullscreenToggle" aria-label="전체화면 전환" title="전체화면">{{ icon("maximize") }}</button>
                         <div class="controls">
                             <div class="navigation-buttons">
                                 <div class="nav-side nav-side-previous{% if not text["previous_text_path"] %} nav-side-empty{% endif %}">
                                 {% if text["previous_text_path"] %}
-                                <a class="btn nav-button" id="previousTextLink" href="{{ url_for('study_page', text_path=text["previous_text_path"], mode=mode if mode != 'notes' else None) }}" aria-label="이전 글"><span class="nav-label-long">&laquo; 이전 글</span><span class="nav-label-short" aria-hidden="true">&laquo;</span></a>
+                                <a class="btn nav-button" id="previousTextLink" href="{{ url_for('study_page', text_path=text["previous_text_path"], mode=mode if mode != 'notes' else None) }}" aria-label="이전 글">{{ icon("chevron-left") }}<span class="nav-label-long">이전 글</span></a>
                                 {% else %}
                                 <span class="nav-button-placeholder" aria-hidden="true"></span>
                                 {% endif %}
                                 </div>
                                 <div class="nav-side nav-side-next{% if not text["next_text_path"] %} nav-side-empty{% endif %}">
                                 {% if text["next_text_path"] %}
-                                <a class="btn nav-button" id="nextTextLink" href="{{ url_for('study_page', text_path=text["next_text_path"], mode=mode if mode != 'notes' else None) }}" aria-label="다음 글"><span class="nav-label-long">다음 글 &raquo;</span><span class="nav-label-short" aria-hidden="true">&raquo;</span></a>
+                                <a class="btn nav-button" id="nextTextLink" href="{{ url_for('study_page', text_path=text["next_text_path"], mode=mode if mode != 'notes' else None) }}" aria-label="다음 글"><span class="nav-label-long">다음 글</span>{{ icon("chevron-right") }}</a>
                                 {% else %}
                                 <span class="nav-button-placeholder" aria-hidden="true"></span>
                                 {% endif %}
                                 </div>
                                 <div class="study-mode-tabs">
-                                    <a class="study-mode-button{% if mode == 'notes' %} active{% endif %}" href="{{ url_for('study_page', text_path=text["text_path"]) }}">필기</a>
-                                    <a class="study-mode-button{% if mode == 'practice' %} active{% endif %}" href="{{ url_for('study_page', text_path=text["text_path"], mode='practice') }}">글쓰기</a>
-                                    <a class="study-mode-button{% if mode == 'fill' %} active{% endif %}" href="{{ url_for('study_page', text_path=text["text_path"], mode='fill') }}">단어 채우기</a>
-                                    <a class="study-mode-button{% if mode == 'line' %} active{% endif %}" href="{{ url_for('study_page', text_path=text["text_path"], mode='line') }}">한줄 해석</a>
+                                    <a class="study-mode-button{% if mode == 'notes' %} active{% endif %}" href="{{ url_for('study_page', text_path=text["text_path"]) }}">{{ icon("pen-line") }}필기</a>
+                                    <a class="study-mode-button{% if mode == 'practice' %} active{% endif %}" href="{{ url_for('study_page', text_path=text["text_path"], mode='practice') }}">{{ icon("keyboard") }}글쓰기</a>
+                                    <a class="study-mode-button{% if mode == 'fill' %} active{% endif %}" href="{{ url_for('study_page', text_path=text["text_path"], mode='fill') }}">{{ icon("text-cursor-input") }}단어 채우기</a>
+                                    <a class="study-mode-button{% if mode == 'line' %} active{% endif %}" href="{{ url_for('study_page', text_path=text["text_path"], mode='line') }}">{{ icon("languages") }}한줄 해석</a>
                                 </div>
                             </div>
                             <div class="main-controls">
@@ -68,17 +70,17 @@
         <dialog class="dialog dialog-wide shortcuts-dialog" id="shortcutsDialog" aria-labelledby="shortcutsTitle">
             <div class="dialog-header">
                 <h2 id="shortcutsTitle">단축키</h2>
-                <button type="button" class="btn btn-sm" id="shortcutsClose" autofocus>닫기</button>
+                <button type="button" class="btn btn-sm btn-icon-only" id="shortcutsClose" aria-label="닫기" title="닫기" autofocus>{{ icon("x") }}</button>
             </div>
             <div class="dialog-body shortcuts-body">
                 <div class="shortcuts-groups">
                     <section class="shortcuts-group" aria-labelledby="shortcutsCommonTitle">
                         <h3 id="shortcutsCommonTitle">공통</h3>
                         <dl>
-                            <div><dt>목록으로</dt><dd><kbd>Shift</kbd> + <kbd>E</kbd></dd></div>
-                            <div><dt>전체화면 전환</dt><dd><kbd>Shift</kbd> + <kbd>F</kbd></dd></div>
+                            <div><dt>목록으로</dt><dd><kbd>Alt</kbd> + <kbd>E</kbd></dd></div>
+                            <div><dt>전체화면 전환</dt><dd><kbd>Alt</kbd> + <kbd>F</kbd></dd></div>
                             <div><dt>이전 / 다음 글</dt><dd><kbd>Ctrl</kbd> + <kbd>←</kbd> / <kbd>→</kbd></dd></div>
-                            <div><dt>이전 / 다음 학습 모드</dt><dd><kbd>Shift</kbd> + <kbd>,</kbd> / <kbd>.</kbd></dd></div>
+                            <div><dt>이전 / 다음 학습 모드</dt><dd><kbd>Alt</kbd> + <kbd>,</kbd> / <kbd>.</kbd></dd></div>
                         </dl>
                     </section>
                     <section class="shortcuts-group" aria-labelledby="shortcutsNotesTitle">
@@ -88,28 +90,28 @@
                             <div><dt>하이라이트</dt><dd><kbd>H</kbd></dd></div>
                             <div><dt>네모 치기</dt><dd><kbd>S</kbd></dd></div>
                             <div><dt>선택 필기 지우기</dt><dd><kbd>D</kbd></dd></div>
-                            <div><dt>전체 필기 지우기</dt><dd><kbd>Shift</kbd> + <kbd>D</kbd></dd></div>
-                            <div><dt>한글 해석 전환</dt><dd><kbd>Shift</kbd> + <kbd>K</kbd></dd></div>
+                            <div><dt>전체 필기 지우기</dt><dd><kbd>Alt</kbd> + <kbd>D</kbd></dd></div>
+                            <div><dt>한글 해석 전환</dt><dd><kbd>Alt</kbd> + <kbd>K</kbd></dd></div>
                         </dl>
                     </section>
                     <section class="shortcuts-group" aria-labelledby="shortcutsPracticeTitle">
                         <h3 id="shortcutsPracticeTitle">글쓰기</h3>
                         <dl>
-                            <div><dt>한글 해석 전환</dt><dd><kbd>Shift</kbd> + <kbd>K</kbd></dd></div>
-                            <div><dt>미리보기 전환</dt><dd><kbd>Shift</kbd> + <kbd>O</kbd></dd></div>
-                            <div><dt>일부 미리보기 전환</dt><dd><kbd>Shift</kbd> + <kbd>H</kbd></dd></div>
+                            <div><dt>한글 해석 전환</dt><dd><kbd>Alt</kbd> + <kbd>K</kbd></dd></div>
+                            <div><dt>미리보기 전환</dt><dd><kbd>Alt</kbd> + <kbd>O</kbd></dd></div>
+                            <div><dt>일부 미리보기 전환</dt><dd><kbd>Alt</kbd> + <kbd>H</kbd></dd></div>
                             <div><dt>이전 입력 지우기</dt><dd><kbd>Backspace</kbd></dd></div>
                         </dl>
                     </section>
                     <section class="shortcuts-group" aria-labelledby="shortcutsFillTitle">
                         <h3 id="shortcutsFillTitle">단어 채우기</h3>
                         <dl>
-                            <div><dt>한글 해석 전환</dt><dd><kbd>Shift</kbd> + <kbd>K</kbd></dd></div>
-                            <div><dt>미리보기 전환</dt><dd><kbd>Shift</kbd> + <kbd>H</kbd></dd></div>
-                            <div><dt>앞글자만 보기 전환</dt><dd><kbd>Shift</kbd> + <kbd>I</kbd></dd></div>
-                            <div><dt>이전 / 다음 빈칸</dt><dd><kbd>Shift</kbd> + <kbd>←</kbd> / <kbd>→</kbd></dd></div>
-                            <div><dt>다음 빈칸</dt><dd><kbd>Enter</kbd> / <kbd>Tab</kbd></dd></div>
-                            <div><dt>이전 빈칸</dt><dd><kbd>Shift</kbd> + <kbd>Tab</kbd></dd></div>
+                            <div><dt>한글 해석 전환</dt><dd><kbd>Alt</kbd> + <kbd>K</kbd></dd></div>
+                            <div><dt>미리보기 전환</dt><dd><kbd>Alt</kbd> + <kbd>H</kbd></dd></div>
+                            <div><dt>앞글자만 보기 전환</dt><dd><kbd>Alt</kbd> + <kbd>I</kbd></dd></div>
+                            <div><dt>이전 / 다음 빈칸</dt><dd><kbd>Alt</kbd> + <kbd>←</kbd> / <kbd>→</kbd></dd></div>
+                            <div><dt>아직 못 푼 다음 빈칸</dt><dd><kbd>Enter</kbd></dd></div>
+                            <div><dt>다음 / 이전 빈칸</dt><dd><kbd>Tab</kbd> / <kbd>Shift</kbd> + <kbd>Tab</kbd></dd></div>
                         </dl>
                     </section>
                     <section class="shortcuts-group" aria-labelledby="shortcutsLineTitle">
@@ -117,12 +119,15 @@
                         <dl>
                             <div><dt>이전 / 다음 문장</dt><dd><kbd>↑</kbd> / <kbd>↓</kbd></dd></div>
                             <div><dt>첫 / 마지막 문장</dt><dd><kbd>Home</kbd> / <kbd>End</kbd></dd></div>
+                            <div><dt>해석 보기 / 다음 문장</dt><dd><kbd>Space</kbd></dd></div>
+                            <div><dt>해석 가리기 전환</dt><dd><kbd>Alt</kbd> + <kbd>K</kbd></dd></div>
                         </dl>
                     </section>
                 </div>
-                <p class="shortcuts-note">한글 해석은 번역이 있는 글에서만 사용할 수 있습니다.<br>완료창은 클릭·마우스 움직임·아무 키 입력으로, 이 안내창은 Esc로도 닫을 수 있습니다.</p>
+                <p class="shortcuts-note">조합 단축키는 모두 <kbd>Alt</kbd>(Mac은 <kbd>⌥</kbd>)를 씁니다. <kbd>Shift</kbd>는 대문자 입력에 남겨 둡니다.<br>한글 해석은 번역이 있는 글에서만 사용할 수 있습니다.<br>완료창은 클릭이나 아무 키 입력으로, 이 안내창은 Esc로도 닫을 수 있습니다. 완료창은 더보기 메뉴에서 끌 수 있습니다.</p>
             </div>
         </dialog>
+        {% include "notices.html" %}
         <div id="cursor" class="cursor"></div>
         <script id="study-data" type="application/json">{{ {"text": text, "mode": mode}|tojson }}</script>
     </div>
