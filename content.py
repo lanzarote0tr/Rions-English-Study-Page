@@ -155,7 +155,6 @@ def load_text_payload_from_file(text_path: str, signature: tuple[int, int]) -> d
     raw_text = file_path.read_text(encoding="utf-8")
 
     parsed_content = parse_text_content(raw_text)
-    previous_text_path, next_text_path = get_text_neighbors(file_path)
     parent_dir = file_path.parent
 
     return {
@@ -164,8 +163,6 @@ def load_text_payload_from_file(text_path: str, signature: tuple[int, int]) -> d
         "english_content": parsed_content["english_content"],
         "korean_content": parsed_content["korean_content"],
         "line_pairs": parsed_content["line_pairs"],
-        "previous_text_path": previous_text_path,
-        "next_text_path": next_text_path,
         "parent_dir_path": normalize_relative(parent_dir),
     }
 
@@ -176,7 +173,10 @@ def load_text_payload(text_path: str) -> dict[str, object]:
         abort(404, "File not found")
 
     try:
-        return dict(load_text_payload_from_file(text_path, path_signature(file_path)))
+        payload = dict(load_text_payload_from_file(text_path, path_signature(file_path)))
+        # Neighbors follow the folder's own signature; caching them with the file would hide added or removed siblings.
+        payload["previous_text_path"], payload["next_text_path"] = get_text_neighbors(file_path)
+        return payload
     except (OSError, UnicodeError) as exc:
         logger.error("failed to read file %r: %s", file_path, exc)
         abort(500, "Error reading file")

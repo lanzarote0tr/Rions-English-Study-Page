@@ -74,12 +74,23 @@
     };
 
     function toolButton(action, label, shortcut, pressable) {
-        return `<button type="button" class="annotation-tool" data-annotation-action="${action}" aria-keyshortcuts="${shortcut}" title="${label} (${shortcut})"${pressable ? ' aria-pressed="false"' : ""} disabled>`
-            + `${window.EnglishStudy.icon(toolIcons[action])}${label}</button>`;
+        return `<button type="button" class="annotation-tool" data-annotation-action="${action}" aria-label="${label}" aria-keyshortcuts="${shortcut}" title="${label} (${shortcut})"${pressable ? ' aria-pressed="false"' : ""} disabled>`
+            + `${window.EnglishStudy.icon(toolIcons[action])}<span class="annotation-tool-label">${label}</span></button>`;
     }
 
     function overlaps(annotation, range) {
         return annotation.start < range.end && annotation.end > range.start;
+    }
+
+    // Marks and sentence backgrounds hug the words, not the surrounding spaces.
+    function trimWhitespace(text, start, end) {
+        while (start < end && /\s/.test(text[start])) {
+            start += 1;
+        }
+        while (end > start && /\s/.test(text[end - 1])) {
+            end -= 1;
+        }
+        return { start, end };
     }
 
     const motion = window.EnglishStudy.motion;
@@ -100,18 +111,7 @@
         let pendingRender = null;
         let noteResizeObserver = null;
         let activeSentence = -1;
-        // Trim surrounding whitespace so the sentence background hugs the words.
-        const sentenceRanges = sentences.map(({ start, end }) => {
-            let trimmedStart = Math.max(0, start);
-            let trimmedEnd = Math.min(text.length, end);
-            while (trimmedStart < trimmedEnd && /\s/.test(text[trimmedStart])) {
-                trimmedStart += 1;
-            }
-            while (trimmedEnd > trimmedStart && /\s/.test(text[trimmedEnd - 1])) {
-                trimmedEnd -= 1;
-            }
-            return { start: trimmedStart, end: trimmedEnd };
-        });
+        const sentenceRanges = sentences.map(({ start, end }) => trimWhitespace(text, Math.max(0, start), Math.min(text.length, end)));
 
         switchContainer.innerHTML = `
             <div class="annotation-toolbar" role="toolbar" aria-label="필기 도구">
@@ -296,6 +296,9 @@
                 textDisplay.appendChild(group);
             });
             scheduleNotePosition();
+            if (selectedRange) {
+                restoreSelection(selectedRange);
+            }
             updateToolbarState();
         }
 
@@ -356,19 +359,12 @@
             });
         }
 
+        // Note groups follow every segment in the DOM, so an offset past the segments is the text end.
         function boundaryFromDisplay(offset) {
-            const children = [...textDisplay.childNodes];
-            for (let index = offset; index < children.length; index += 1) {
-                if (children[index] instanceof HTMLElement && children[index].dataset.annotationStart !== undefined) {
-                    return Number(children[index].dataset.annotationStart);
-                }
-            }
-            for (let index = Math.min(offset - 1, children.length - 1); index >= 0; index -= 1) {
-                if (children[index] instanceof HTMLElement && children[index].dataset.annotationEnd !== undefined) {
-                    return Number(children[index].dataset.annotationEnd);
-                }
-            }
-            return offset <= 0 ? 0 : text.length;
+            const child = textDisplay.childNodes[offset];
+            return child instanceof HTMLElement && child.classList.contains("annotation-segment")
+                ? Number(child.dataset.annotationStart)
+                : text.length;
         }
 
         function selectionOffset(node, offset) {
@@ -376,8 +372,8 @@
                 return boundaryFromDisplay(offset);
             }
             const element = node instanceof Element ? node : node.parentElement;
-            if (element && element.closest(".annotation-note")) {
-                return null;
+            if (element && element.closest(".annotation-notes")) {
+                return text.length;
             }
             const segment = element && element.closest(".annotation-segment");
             if (!segment || !textDisplay.contains(segment)) {
@@ -399,13 +395,27 @@
             const range = selection.getRangeAt(0);
             const start = selectionOffset(range.startContainer, range.startOffset);
             const end = selectionOffset(range.endContainer, range.endOffset);
-            if (start === null || end === null || start === end) {
+            if (start === null || end === null) {
                 return null;
             }
-            return {
-                start: Math.max(0, Math.min(start, end)),
-                end: Math.min(text.length, Math.max(start, end)),
-            };
+            const trimmed = trimWhitespace(text, Math.max(0, Math.min(start, end)), Math.min(text.length, Math.max(start, end)));
+            return trimmed.start < trimmed.end ? trimmed : null;
+        }
+
+        // Re-rendering replaces the segments and drops the live selection; put the captured range back.
+        function restoreSelection({ start, end }) {
+            const segments = [...textDisplay.querySelectorAll(".annotation-segment")];
+            const startSegment = segments.find((segment) => Number(segment.dataset.annotationEnd) > start);
+            const endSegment = segments.findLast((segment) => Number(segment.dataset.annotationStart) < end);
+            if (!startSegment || !endSegment) {
+                return;
+            }
+            window.getSelection().setBaseAndExtent(
+                startSegment.firstChild,
+                start - Number(startSegment.dataset.annotationStart),
+                endSegment.firstChild,
+                end - Number(endSegment.dataset.annotationStart),
+            );
         }
 
         function captureSelection() {
@@ -475,8 +485,8 @@
             annotations.push(annotation);
             annotations.sort((left, right) => left.start - right.start || left.end - right.end);
             persistAnnotations();
-            renderText(new Set([annotation.id]));
             clearSelection();
+            renderText(new Set([annotation.id]));
         }
 
         function removeSelectedAnnotations() {

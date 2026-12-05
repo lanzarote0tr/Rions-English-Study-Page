@@ -2,6 +2,8 @@
     const pages = window.EnglishStudyPages = window.EnglishStudyPages || {};
     let currentCleanup = () => {};
     let currentRequestToken = 0;
+    // Bumped per page init so a visit requested by a page that has since been replaced is dropped.
+    let pageGeneration = 0;
     let pendingTransition = Promise.resolve();
     const motion = window.EnglishStudy.motion;
     const pageContextKeys = {
@@ -145,6 +147,20 @@
         const clonedList = currentLayer.querySelector(".file-list");
         if (currentList && clonedList) {
             clonedList.scrollTop = currentList.scrollTop;
+        }
+        // Clones start unscrolled and with the template's hidden dot; match what each page actually shows.
+        const currentCrumbs = currentContent.querySelector(".breadcrumbs");
+        const clonedCrumbs = currentLayer.querySelector(".breadcrumbs");
+        if (currentCrumbs && clonedCrumbs) {
+            clonedCrumbs.scrollLeft = currentCrumbs.scrollLeft;
+        }
+        const currentDot = currentContent.querySelector("[data-notice-unread]");
+        if (currentDot) {
+            nextLayer.querySelectorAll("[data-notice-unread]").forEach((dot) => { dot.hidden = currentDot.hidden; });
+        }
+        const nextCrumbs = nextLayer.querySelector(".breadcrumbs");
+        if (nextCrumbs) {
+            nextCrumbs.scrollLeft = nextCrumbs.scrollWidth;
         }
         nextLayer.querySelectorAll(".file-list li").forEach((item, index) => {
             item.style.setProperty("--item-delay", `${Math.min(index * 24, 96)}ms`);
@@ -412,6 +428,7 @@
     }
 
     function initCurrentPage() {
+        pageGeneration += 1;
         const pageKey = document.body.dataset.page;
         const page = pages[pageKey];
         currentCleanup = () => {};
@@ -433,13 +450,12 @@
                     "X-Requested-With": "EnglishStudyPJAX",
                 },
             });
-            if (!response.ok) {
-                window.location.href = targetUrl.href;
-                return;
-            }
-
             const html = await response.text();
             if (requestToken !== currentRequestToken) {
+                return;
+            }
+            if (!response.ok) {
+                window.location.href = targetUrl.href;
                 return;
             }
 
@@ -455,47 +471,21 @@
             const previousTransition = pendingTransition;
             pendingTransition = new Promise((resolve) => { releaseTransition = resolve; });
             await previousTransition;
-            if (requestToken !== currentRequestToken) {
+            if (requestToken !== currentRequestToken
+                || (options.generation !== undefined && options.generation !== pageGeneration)) {
                 return;
             }
-            if (await transitionSelectPage(nextDocument, finalUrl)) {
-                if (historyMode === "push") {
-                    window.history.pushState({}, "", finalUrl);
-                } else if (historyMode === "replace") {
-                    window.history.replaceState({}, "", finalUrl);
-                }
-                return;
+            // Commit the URL before animating so a back/forward press mid-transition lands on a consistent history entry.
+            if (historyMode === "push") {
+                window.history.pushState({}, "", finalUrl);
+            } else if (historyMode === "replace") {
+                window.history.replaceState({}, "", finalUrl);
             }
-            if (await transitionSelectToStudy(nextDocument, finalUrl, sourceLink)) {
-                if (historyMode === "push") {
-                    window.history.pushState({}, "", finalUrl);
-                } else if (historyMode === "replace") {
-                    window.history.replaceState({}, "", finalUrl);
-                }
-                return;
-            }
-            if (await transitionStudyMode(nextDocument, finalUrl, sourceLink)) {
-                if (historyMode === "push") {
-                    window.history.pushState({}, "", finalUrl);
-                } else if (historyMode === "replace") {
-                    window.history.replaceState({}, "", finalUrl);
-                }
-                return;
-            }
-            if (await transitionStudyText(nextDocument, finalUrl, sourceLink)) {
-                if (historyMode === "push") {
-                    window.history.pushState({}, "", finalUrl);
-                } else if (historyMode === "replace") {
-                    window.history.replaceState({}, "", finalUrl);
-                }
-                return;
-            }
-            if (await transitionStudyToSelect(nextDocument, finalUrl, sourceLink)) {
-                if (historyMode === "push") {
-                    window.history.pushState({}, "", finalUrl);
-                } else if (historyMode === "replace") {
-                    window.history.replaceState({}, "", finalUrl);
-                }
+            if (await transitionSelectPage(nextDocument, finalUrl)
+                || await transitionSelectToStudy(nextDocument, finalUrl, sourceLink)
+                || await transitionStudyMode(nextDocument, finalUrl, sourceLink)
+                || await transitionStudyText(nextDocument, finalUrl, sourceLink)
+                || await transitionStudyToSelect(nextDocument, finalUrl, sourceLink)) {
                 return;
             }
 
@@ -503,12 +493,6 @@
             updateBodyFromDocument(nextDocument);
             updatePageContext(nextDocument.body.dataset.page || "", finalUrl);
             initCurrentPage();
-
-            if (historyMode === "push") {
-                window.history.pushState({}, "", finalUrl);
-            } else if (historyMode === "replace") {
-                window.history.replaceState({}, "", finalUrl);
-            }
 
             window.scrollTo(0, 0);
         } catch (error) {
@@ -540,7 +524,7 @@
 
     window.EnglishStudyNavigation = {
         visit(url, options = {}) {
-            return loadPage(url, { history: options.history || "none" });
+            return loadPage(url, { history: options.history || "none", generation: pageGeneration });
         },
         initCurrentPage,
     };

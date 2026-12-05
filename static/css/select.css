@@ -81,7 +81,8 @@ body.page-select {
     overflow: hidden;
 }
 
-.select-content-transitioning > :not(.select-content-crossfade) {
+/* Dialogs live in the top layer; hiding them would cut a closing dialog's fade. */
+.select-content-transitioning > :not(.select-content-crossfade, dialog) {
     visibility: hidden;
 }
 

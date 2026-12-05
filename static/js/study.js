@@ -786,6 +786,25 @@
                 updateFullscreenToggle();
             }
 
+            // The header and controls rows animate between a measured length and 0; `auto` cannot interpolate and would snap.
+            const studyContainer = document.querySelector(".study-container");
+            const studyHeader = document.querySelector(".study-title-wrapper");
+            const studyControls = document.querySelector(".study-container .controls");
+            const headerSizeObserver = studyContainer && studyHeader && studyControls && "ResizeObserver" in window
+                ? new ResizeObserver(() => {
+                    // Re-measuring is not a fullscreen toggle: apply the new row sizes without the slow slide.
+                    studyContainer.style.setProperty("--bars-motion", "0s");
+                    studyContainer.style.setProperty("--study-header-height", `${studyHeader.offsetHeight}px`);
+                    studyContainer.style.setProperty("--study-controls-height", `${studyControls.offsetHeight}px`);
+                    void studyContainer.offsetHeight;
+                    studyContainer.style.removeProperty("--bars-motion");
+                })
+                : null;
+            if (headerSizeObserver) {
+                headerSizeObserver.observe(studyHeader);
+                headerSizeObserver.observe(studyControls);
+            }
+
             if (fullscreenToggle) {
                 fullscreenToggle.addEventListener("click", handleFullscreenToggle);
                 updateFullscreenToggle();
@@ -866,10 +885,11 @@
                 if (koreanToggle) {
                     koreanToggle.addEventListener("change", toggleKoreanVisibility);
                 }
+                // Physical keys, so the shortcuts still work while a Korean IME is active.
                 const annotationShortcuts = {
-                    u: "underline",
-                    h: "highlight",
-                    s: "box",
+                    KeyU: "underline",
+                    KeyH: "highlight",
+                    KeyS: "box",
                 };
 
                 function handleKeydown(event) {
@@ -882,7 +902,6 @@
                     const target = event.target;
                     const isTyping = target instanceof HTMLElement
                         && (target.matches("input, textarea, select") || target.isContentEditable);
-                    const key = event.key.toLowerCase();
                     if (isAltShortcut(event) && !event.repeat) {
                         if (event.code === "KeyD" && !isTyping) {
                             event.preventDefault();
@@ -906,12 +925,12 @@
                         && !event.shiftKey
                         && !event.repeat
                         && !isTyping;
-                    if (key === "d" && acceptsAnnotationShortcut) {
+                    if (event.code === "KeyD" && acceptsAnnotationShortcut) {
                         event.preventDefault();
                         annotationController.removeSelectedAnnotations();
                         return;
                     }
-                    const annotationType = annotationShortcuts[key];
+                    const annotationType = annotationShortcuts[event.code];
                     if (annotationType && acceptsAnnotationShortcut) {
                         event.preventDefault();
                         annotationController.applyAnnotation(annotationType);
@@ -950,7 +969,7 @@
                 const cursor = document.getElementById("cursor");
 
                 switchContainer.innerHTML = `
-                    <button type="button" class="btn btn-sm" id="practiceResetButton">${core.icon("rotate-ccw")}초기화</button>
+                    <button type="button" class="btn btn-sm" id="practiceResetButton" aria-label="초기화" title="초기화">${core.icon("rotate-ccw")}<span class="reset-label">초기화</span></button>
                     ${koreanText ? '<div class="switch-group"><label class="switch"><input type="checkbox" id="toggle-korean"><span class="slider"></span></label><label for="toggle-korean" class="switch-label">한글</label></div>' : ''}
                     <div class="switch-group">
                         <label class="switch"><input type="checkbox" id="toggle-visibility"><span class="slider"></span></label>
@@ -1511,7 +1530,7 @@
 
                 switchContainer.innerHTML = `
                     <span class="fill-score" id="fillScore" aria-live="polite"></span>
-                    <button type="button" class="btn btn-sm" id="fillResetButton">${core.icon("rotate-ccw")}초기화</button>
+                    <button type="button" class="btn btn-sm" id="fillResetButton" aria-label="초기화" title="초기화">${core.icon("rotate-ccw")}<span class="reset-label">초기화</span></button>
                     ${koreanText ? '<div class="switch-group"><label class="switch"><input type="checkbox" id="toggle-korean"><span class="slider"></span></label><label for="toggle-korean" class="switch-label">한글</label></div>' : ''}
                     <div class="switch-group">
                         <label class="switch"><input type="checkbox" id="toggle-preview"><span class="slider"></span></label>
@@ -1626,7 +1645,8 @@
                 function persistFillProgress() {
                     saveTextProgress("fill", {
                         values: blanks.map((input) => input.value || ""),
-                        currentBlankIndex,
+                        // Leaving the blanks (blur, mode tab click) keeps the last resume point.
+                        currentBlankIndex: currentBlankIndex >= 0 ? currentBlankIndex : (state.progress.fill || {}).currentBlankIndex,
                         koreanVisible: state.koreanVisible,
                     });
                 }
@@ -2266,7 +2286,7 @@
                 function handleWheel(event) {
                     // Trackpad pinch gestures should retain the browser's zoom behavior.
                     if (maxLineCount <= 1 || event.ctrlKey || event.metaKey
-                        || shortcutsDialog.open || studyMore.open || themePicker.isOpen()) {
+                        || shortcutsDialog.open || studyMore.open || themePicker.isOpen() || noticeBoard.isOpen()) {
                         return;
                     }
 
@@ -2416,6 +2436,9 @@
                 shortcutsDialog.close();
                 if (fullscreenToggle) {
                     fullscreenToggle.removeEventListener("click", handleFullscreenToggle);
+                }
+                if (headerSizeObserver) {
+                    headerSizeObserver.disconnect();
                 }
                 window.removeEventListener("pagehide", handlePageHide);
                 document.body.classList.remove("hide-upcoming", "korean-visible", "line-mode-active", "study-fullscreen-active");

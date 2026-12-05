@@ -325,6 +325,8 @@
         tabs.classList.add("has-mode-indicator");
     }
 
+    let confirmDialogCount = 0;
+
     function createConfirmDialog(options) {
         const {
             container,
@@ -350,8 +352,11 @@
 
         if (description) {
             const text = document.createElement("p");
+            text.id = `confirmDescription${++confirmDialogCount}`;
             text.textContent = description;
             body.appendChild(text);
+            // Focus lands on 취소, so the warning is only announced if it describes the dialog.
+            dialog.setAttribute("aria-describedby", text.id);
         }
 
         const actions = document.createElement("div");

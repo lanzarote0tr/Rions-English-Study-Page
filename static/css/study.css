@@ -23,13 +23,14 @@ body.page-study {
     --annotation-yellow: #ffe36b;
     --annotation-blue: #3478d4;
     display: grid;
-    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-rows: var(--study-header-height, auto) minmax(0, 1fr);
     width: 100%;
     height: 100%;
     min-height: 0;
     margin: 0;
     text-align: center;
-    transition: grid-template-rows var(--motion-slow) var(--motion-ease);
+    /* --bars-motion is set to 0s by study.js while it re-measures the bars on resize, so rows follow instantly. */
+    transition: grid-template-rows var(--bars-motion, var(--motion-slow)) var(--motion-ease);
 }
 
 .study-title-wrapper {
@@ -308,7 +309,8 @@ body.page-study {
     --korean-width: min(35vw, 430px);
     display: grid;
     grid-template-columns: minmax(0, 1fr) 0;
-    grid-template-rows: minmax(0, 1fr) auto;
+    /* The controls row is a measured length (study.js) so fullscreen can shrink it in step with the bar sliding out. */
+    grid-template-rows: minmax(0, 1fr) var(--study-controls-height, auto);
     width: 100%;
     height: 100%;
     min-height: 0;
@@ -316,7 +318,7 @@ body.page-study {
     overflow: hidden;
     overflow: clip;
     background: var(--bg-color);
-    transition: grid-template-columns var(--motion-ui) var(--motion-ease), opacity var(--motion-ui) ease;
+    transition: grid-template-columns var(--motion-ui) var(--motion-ease), grid-template-rows var(--bars-motion, var(--motion-slow)) var(--motion-ease), opacity var(--motion-ui) ease;
 }
 
 body.korean-visible .study-content-row {
@@ -649,15 +651,12 @@ body.line-mode-active .text-display.line-translation-display {
     font-size: 1.08rem;
 }
 
-.line-mode-help {
-    color: var(--text-color-light);
-    font-size: 0.92rem;
-}
-
 .controls {
     position: relative;
     display: flex;
     grid-column: 1 / -1;
+    /* Keeps its own height while its row shrinks, so it slides out instead of squishing. */
+    align-self: start;
     grid-row: 2;
     align-items: center;
     justify-content: space-between;
@@ -771,39 +770,23 @@ body.study-fullscreen-active .study-container {
     grid-template-rows: 0 minmax(0, 1fr);
 }
 
+/* The header keeps its size and slides up while its grid row shrinks in step; it never squishes or fades.
+   Once off-screen, both bars turn invisible so Tab cannot focus their links. */
 body.study-fullscreen-active .study-title-wrapper {
-    min-height: 0;
-    padding-top: 0;
-    padding-bottom: 0;
-    border-bottom-color: transparent;
-    opacity: 0;
     pointer-events: none;
+    visibility: hidden;
     transform: translateY(-100%);
+    transition: transform var(--motion-slow) var(--motion-ease), visibility 0s linear var(--motion-slow);
 }
 
 body.study-fullscreen-active .controls {
-    position: absolute;
-    grid-area: auto;
-    bottom: 0;
-    left: 0;
-    height: 0;
-    min-height: 0;
-    padding-top: 0;
-    padding-bottom: 0;
-    border-top-color: transparent;
-    opacity: 0;
     pointer-events: none;
-    transform: translateY(100%);
+    visibility: hidden;
+    transition: visibility 0s linear var(--motion-slow);
 }
 
 body.study-fullscreen-active .study-content-row {
-    grid-template-rows: minmax(0, 1fr);
-}
-
-body.study-fullscreen-active .text-display,
-body.study-fullscreen-active .korean-widget,
-body.study-fullscreen-active .fullscreen-toggle {
-    grid-row: 1;
+    grid-template-rows: minmax(0, 1fr) 0;
 }
 
 .switch-container {
@@ -1005,6 +988,8 @@ body.study-fullscreen-active .fullscreen-toggle {
     gap: 0.4em;
     max-width: min(280px, 70vw);
     pointer-events: none;
+    /* Labels sit after all text in the DOM; selectable labels make a drag selection jump to the end of the text. */
+    user-select: none;
 }
 
 .annotation-note {
@@ -1039,12 +1024,13 @@ body.study-fullscreen-active .fullscreen-toggle {
     to { opacity: 0; transform: translateY(-4px); }
 }
 
+/* Small label text: nudged toward the text color so it stays readable (>= 4.5:1) in both themes. */
 .annotation-note-underline {
-    color: var(--annotation-red);
+    color: color-mix(in srgb, var(--annotation-red) 80%, var(--text-color));
 }
 
 .annotation-note-box {
-    color: var(--annotation-blue);
+    color: color-mix(in srgb, var(--annotation-blue) 80%, var(--text-color));
 }
 
 .annotation-toolbar {
@@ -1347,11 +1333,42 @@ body.korean-visible .korean-widget {
     }
 }
 
+/* Between the stacked layout (≤900px) and full width, the bottom bar keeps one row by dropping secondary labels. */
+@media (min-width: 901px) and (max-width: 1100px) {
+    .study-mode-button .icon,
+    .annotation-tool-label,
+    .nav-label-long,
+    .reset-label {
+        display: none;
+    }
+
+    .study-mode-button {
+        min-width: 0;
+    }
+
+    .annotation-tool {
+        padding: 0 9px;
+    }
+
+    .nav-button {
+        min-width: 36px;
+        padding: 0;
+    }
+
+    .nav-button-placeholder {
+        width: 36px;
+    }
+
+    .switch-container {
+        gap: 10px;
+    }
+}
+
 @media (max-width: 900px) {
     .study-content-row,
     body.korean-visible .study-content-row {
         grid-template-columns: minmax(0, 1fr);
-        grid-template-rows: minmax(0, 1fr) auto auto;
+        grid-template-rows: minmax(0, 1fr) auto var(--study-controls-height, auto);
     }
 
     .korean-widget {
@@ -1372,12 +1389,8 @@ body.korean-visible .korean-widget {
         transform: translateY(0);
     }
 
-    body.study-fullscreen-active.korean-visible .study-content-row {
-        grid-template-rows: minmax(0, 1fr) auto;
-    }
-
-    body.study-fullscreen-active.korean-visible .korean-widget {
-        grid-row: 2;
+    body.study-fullscreen-active .study-content-row {
+        grid-template-rows: minmax(0, 1fr) auto 0;
     }
 
     .controls {

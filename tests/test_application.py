@@ -1,10 +1,12 @@
+import os
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 from urllib.parse import quote
 
 from app import app
-from content import TEXTS_BASE_DIR, normalize_study_mode, parse_text_content
+from content import TEXTS_BASE_DIR, build_text_payload, normalize_study_mode, parse_text_content
 from scripts.refine_text_files import refine_file
 
 
@@ -71,6 +73,18 @@ class ApplicationContractTests(unittest.TestCase):
                 self.assertTrue(all(pair["english"] for pair in line_pairs))
                 self.assertTrue(all(pair["korean"] for pair in line_pairs))
                 self.assertEqual(parsed["english_content"].count("**") % 2, 0)
+
+    def test_next_text_link_sees_a_sibling_added_later(self) -> None:
+        with tempfile.TemporaryDirectory() as directory, mock.patch("content.TEXTS_BASE_DIR", Path(directory).resolve()):
+            base = Path(directory).resolve()
+            (base / "a.txt").write_text("Hello.\n안녕.\n", encoding="utf-8")
+            self.assertIsNone(build_text_payload("a.txt")["next_text_path"])
+
+            (base / "b.txt").write_text("Bye.\n잘 가.\n", encoding="utf-8")
+            # Bump the folder mtime explicitly; coarse filesystem clocks could otherwise keep the old signature.
+            stat = base.stat()
+            os.utime(base, ns=(stat.st_atime_ns, stat.st_mtime_ns + 1_000_000_000))
+            self.assertEqual(build_text_payload("a.txt")["next_text_path"], "b.txt")
 
 
 class RefineTextFilesTests(unittest.TestCase):

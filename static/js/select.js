@@ -97,9 +97,12 @@
             applyTheme(settings);
             renderLocalItems(document, currentPath);
             const breadcrumbs = pageRoot ? pageRoot.querySelector(".breadcrumbs") : null;
-            if (breadcrumbs) {
-                // Long paths keep the current folder in view.
-                breadcrumbs.scrollLeft = breadcrumbs.scrollWidth;
+            // Long paths keep the current folder in view, also after the row narrows (unread dot shown, window resized).
+            const breadcrumbsObserver = breadcrumbs
+                ? new ResizeObserver(() => { breadcrumbs.scrollLeft = breadcrumbs.scrollWidth; })
+                : null;
+            if (breadcrumbsObserver) {
+                breadcrumbsObserver.observe(breadcrumbs);
             }
             const noticeBoard = pageRoot ? core.notices.setup(pageRoot) : null;
             let pendingDelete = null;
@@ -134,6 +137,13 @@
             function closeProfile(event) {
                 if (!profileInfo.contains(event.target) && !profilePic.contains(event.target)) {
                     setProfileOpen(false);
+                }
+            }
+
+            function handleProfileKeydown(event) {
+                if (event.key === "Escape" && profileInfo.classList.contains("show")) {
+                    setProfileOpen(false);
+                    profilePic.focus();
                 }
             }
 
@@ -334,6 +344,7 @@
             if (profilePic && profileInfo) {
                 profilePic.addEventListener("click", toggleProfile);
                 document.addEventListener("click", closeProfile);
+                document.addEventListener("keydown", handleProfileKeydown);
             }
             if (createFolderForm) {
                 createFolderForm.addEventListener("submit", handleCreateFolder);
@@ -372,6 +383,7 @@
                 if (profilePic && profileInfo) {
                     profilePic.removeEventListener("click", toggleProfile);
                     document.removeEventListener("click", closeProfile);
+                    document.removeEventListener("keydown", handleProfileKeydown);
                 }
                 if (createFolderForm) {
                     createFolderForm.removeEventListener("submit", handleCreateFolder);
@@ -404,6 +416,9 @@
                 closeUploadPanel();
                 document.removeEventListener("click", handleDeleteLocalItem);
                 window.clearTimeout(copyStatusTimer);
+                if (breadcrumbsObserver) {
+                    breadcrumbsObserver.disconnect();
+                }
                 if (deleteDialogs) {
                     deleteDialogs.folder.destroy();
                     deleteDialogs.text.destroy();
