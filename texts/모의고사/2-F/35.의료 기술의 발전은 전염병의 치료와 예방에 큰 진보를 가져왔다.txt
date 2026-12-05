@@ -1,0 +1,10 @@
+Scientific developments and technologies in medical practice have brought us enormous progress in the treatment and **prevention** of **infectious diseases**.
+의료 행위에서의 과학적 발전들과 기술들은 우리에게 전염병의 치료와 예방에 있어 엄청난 진보를 가져다주었다.
+The discovery of penicillin in 1928 by Alexander Fleming, for which he later received the Nobel Prize, was one of the biggest **breakthroughs** in the battle against **infectious diseases**.
+1928년에 Alexander Fleming에 의한 페니실린의 발견은 전염병과의 싸움에서 가장 큰 획기적 발전들 중 하나였으며, 그것에 대해 그는 후에 노벨상을 받았다.
+Edward Jenner discovered around 1796 that humans were protected against the deadly smallpox virus after **exposure** to the cowpox virus, which is **harmless** to humans.
+1796년경 Edward Jenner는 인간들에게 무해한 우두 바이러스에 인간들이 노출된 후 치명적인 천연두 바이러스로부터 보호된다는 점을 발견했다.
+Vaccines developed in laboratories have **contributed** enormously to the reduction of the **burden** of bacterial and viral diseases and have even led to the **elimination** of poxvirus.
+실험실에서 개발된 백신은 세균성 질병과 바이러스성 질병의 부담의 감소에 엄청나게 기여했으며, 심지어 수두 바이러스의 퇴치로 이끌었다.
+For other **infectious diseases** (for example cholera and malaria), control and **hygiene** management measures have reduced their **burden**, while for others treatment therapies turned viral diseases that were deadly into **chronic** manageable diseases.
+예를 들어 콜레라와 말라리아 같은 다른 전염병의 경우에는 통제와 위생 관리 조치들이 그것들의 부담을 줄였으며, 또 다른 것들의 경우에는 치료법이 치명적인 바이러스성 질병을 만성적인 관리 가능한 질병으로 바꾸었다.

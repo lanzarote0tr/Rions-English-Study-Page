@@ -1,0 +1,20 @@
+Dolphins’ brains have evolved **specialized** areas **dedicated to** echolocation, allowing them to process **acoustic** information more quickly and with less energy.
+돌고래들의 뇌는 반향 정위에 사용되는 특화된 구역들을 진화시켰고, 그것은 그것들이 음향 정보를 더 빠르게 그리고 더 적은 에너지로 처리하게 해 준다.
+One key **adaptation** is the structure of the dolphin’s **auditory** **pathway**.
+한 가지 핵심적인 적응 구조는 돌고래의 청각 경로의 구조이다.
+The signals from the ears are rapidly **transmitted** to the **auditory** **cortex**, the brain region **responsible for** processing sound.
+귀로부터의 신호들은 소리를 처리하는 것을 담당하는 뇌 영역인 청각 피질로 빠르게 전달된다.
+However, unlike many other **mammals**, dolphins have a highly **specialized** **auditory** **cortex** with **distinct** areas **dedicated to** processing different aspects of echolocation signals.
+그러나, 많은 다른 포유류들과 달리, 돌고래는 반향 정위 신호들의 서로 다른 측면들을 처리하는 것에 사용되는 개별 구역들을 가진 고도로 특화된 청각 피질을 가지고 있다.
+Some areas may be **responsible for** analyzing the timing of echoes, while others focus on the **frequency** content or the **intensity** of the sound.
+어떤 구역들은 반사파들의 타이밍을 분석하는 것을 담당할지도 모르지만 한편으로는 다른 구역들은 소리의 주파수 성분 또는 강도에 초점을 맞춘다.
+This **specialization** allows the dolphin’s brain to process echo information **in parallel**, rather than **sequentially**.
+이러한 특화는 돌고래의 뇌가 반사파 정보를 순차적이기보다 병렬로 처리하게 해 준다.
+Imagine a factory **assembly line**, where different workers are **responsible for** different tasks.
+공장 조립 라인을 상상해 보면, 그곳에서는 서로 다른 노동자들이 서로 다른 과업들을 담당한다.
+By dividing the work among **specialized** areas, the brain can process information much faster and more **efficiently**.
+특화된 구역들 사이에서 업무를 분담함으로써, 뇌는 정보를 훨씬 더 빠르고 더 효율적으로 처리할 수 있다.
+This **parallel processing** reduces the **cognitive load** associated with echolocation, allowing dolphins to react quickly to changes in their environment.
+이러한 병렬 처리는 반향 정위와 연관된 인지 부하를 줄이고, 돌고래들이 자신의 환경에서의 변화들에 빠르게 반응하게 해 준다.
+-> A dolphin’s **auditory** **cortex** processes the different aspects of echolocation signals **simultaneously** in its **distinct** areas, thereby **enabling** the reduction of the **cognitive load** and the rapid responses to changes in its environment.
+돌고래의 청각 피질은 그것의 개별 구역들에서 반향 정위 신호들의 서로 다른 측면들을 동시에 처리하고, 그렇게 함으로써 인지 부하의 감소와 그것의 환경에서의 변화들에 대한 신속한 반응들을 가능하게 한다.
