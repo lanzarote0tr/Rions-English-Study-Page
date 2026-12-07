@@ -2025,6 +2025,18 @@
                 const camera = document.getElementById("line-camera");
                 const scene = document.getElementById("line-scene");
 
+                // A drag (text selection or pointer travel) ends in a click event too; only a real click counts.
+                let pointerDownAt = null;
+
+                function isDragRelease(event) {
+                    const start = pointerDownAt;
+                    pointerDownAt = null;
+                    if (window.getSelection()?.toString()) {
+                        return true;
+                    }
+                    return Boolean(start) && Math.hypot(event.clientX - start.x, event.clientY - start.y) > 6;
+                }
+
                 function renderScene() {
                     scene.innerHTML = "";
                     cards.length = 0;
@@ -2051,7 +2063,13 @@
                                 </div>
                             </div>
                         `;
-                        card.addEventListener("click", () => {
+                        card.addEventListener("pointerdown", (event) => {
+                            pointerDownAt = { x: event.clientX, y: event.clientY };
+                        });
+                        card.addEventListener("click", (event) => {
+                            if (isDragRelease(event)) {
+                                return;
+                            }
                             if (index === activeIndex && revealActiveTranslation()) {
                                 return;
                             }
