@@ -220,12 +220,36 @@
         return /[가-힣]/.test(text);
     }
 
+    // Mirrors content.strip_line_breaks: literal \n marks become break offsets in the joined text without **.
+    function stripLineBreaks(lines) {
+        const cleaned = [];
+        const breaks = [];
+        let offset = 0;
+        lines.forEach((line) => {
+            const parts = line.split("\\n");
+            const clean = parts.join("").trim();
+            const plainLength = clean.replace(/\*\*/g, "").length;
+            let position = 0;
+            parts.slice(0, -1).forEach((part) => {
+                position += part.replace(/\*\*/g, "").length;
+                breaks.push(offset + Math.min(position, plainLength));
+            });
+            cleaned.push(clean);
+            offset += plainLength + 1;
+        });
+        return {
+            lines: cleaned,
+            breaks: breaks.filter((position) => position > 0 && position < offset - 1),
+        };
+    }
+
     function parseLocalTextContent(rawText) {
         const normalized = String(rawText || "").replace(/\ufeff/g, "").trim();
         const lines = normalized.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
         if (lines.length >= 2 && lines.length % 2 === 0) {
-            const englishLines = lines.filter((_, index) => index % 2 === 0);
-            const koreanLines = lines.filter((_, index) => index % 2 === 1);
+            const parsedEnglish = stripLineBreaks(lines.filter((_, index) => index % 2 === 0));
+            const englishLines = parsedEnglish.lines;
+            const koreanLines = lines.filter((_, index) => index % 2 === 1).map((line) => line.split("\\n").join("").trim());
             const alternating = englishLines.every((line) => !containsHangul(line))
                 && koreanLines.every((line) => containsHangul(line));
             if (alternating) {
@@ -236,14 +260,17 @@
                         english,
                         korean: koreanLines[index] || "",
                     })),
+                    line_breaks: parsedEnglish.breaks,
                 };
             }
         }
 
+        const english = stripLineBreaks(lines);
         return {
-            english_content: lines.join("\n"),
+            english_content: english.lines.join("\n"),
             korean_content: "",
             line_pairs: [],
+            line_breaks: english.breaks,
         };
     }
 

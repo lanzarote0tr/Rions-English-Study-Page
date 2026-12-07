@@ -36,6 +36,17 @@ SITE_NAME = "Rion's English"
 # Newest first. A new id makes the unread dot appear again for every visitor.
 NOTICES = (
     {
+        "id": "2026-12-07-syntax-decoding",
+        "date": "2026-12-07",
+        "title": "Syntax Decoding 문장이 추가됐어요",
+        "items": (
+            "SyntaxDecoding 폴더에 구문 분석 문장 54개를 Part A~E 다섯 개 글로 나눠 넣었습니다. 문장마다 01~54 번호가 붙어 있습니다.",
+            "필기·글쓰기·단어 채우기에서는 문장 사이가 한 줄씩 띄어져 보입니다. 한줄 해석은 예전처럼 한 문장씩 나옵니다.",
+            "이 문장들의 한국어 해석은 해설지 없이 직접 번역한 것입니다.",
+            "개인 텍스트에도 \\n을 적으면 그 자리에서 줄이 바뀝니다. \\n\\n처럼 두 번 적으면 빈 줄이 생깁니다.",
+        ),
+    },
+    {
         "id": "2026-12-01-alt-shortcuts",
         "date": "2026-12-01",
         "title": "단축키가 Shift에서 Alt로 바뀌었어요",

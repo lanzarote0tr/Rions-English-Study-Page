@@ -102,6 +102,7 @@
             textPath,
             text,
             sentences = [],
+            lineBreaks = [],
             onSentenceChange,
         } = options;
         let annotations = loadAnnotations(textPath, text);
@@ -231,6 +232,7 @@
                 boundaries.add(range.start);
                 boundaries.add(range.end);
             });
+            lineBreaks.forEach((lineBreak) => boundaries.add(lineBreak));
             const sortedBoundaries = [...boundaries].sort((left, right) => left - right);
             const fragment = document.createDocumentFragment();
 
@@ -269,6 +271,11 @@
                     segment.title = "클릭해서 작은 메모 작성";
                 }
                 fragment.appendChild(segment);
+                lineBreaks.forEach((lineBreak) => {
+                    if (lineBreak === end) {
+                        fragment.appendChild(document.createElement("br"));
+                    }
+                });
             }
             textDisplay.appendChild(fragment);
 
@@ -360,11 +367,17 @@
         }
 
         // Note groups follow every segment in the DOM, so an offset past the segments is the text end.
+        // A line break <br> sits between segments; the boundary is the next segment's start.
         function boundaryFromDisplay(offset) {
-            const child = textDisplay.childNodes[offset];
-            return child instanceof HTMLElement && child.classList.contains("annotation-segment")
-                ? Number(child.dataset.annotationStart)
-                : text.length;
+            for (let child = textDisplay.childNodes[offset]; child; child = child.nextSibling) {
+                if (child instanceof HTMLElement && child.classList.contains("annotation-segment")) {
+                    return Number(child.dataset.annotationStart);
+                }
+                if (!(child instanceof HTMLBRElement)) {
+                    break;
+                }
+            }
+            return text.length;
         }
 
         function selectionOffset(node, offset) {

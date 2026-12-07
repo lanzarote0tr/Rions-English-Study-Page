@@ -163,6 +163,33 @@
         return splitIntoSentences(koreanText).sentences;
     }
 
+    function appendLineBreaks(parent, lineBreaks, offset) {
+        lineBreaks.forEach((lineBreak) => {
+            if (lineBreak === offset) {
+                parent.appendChild(document.createElement("br"));
+            }
+        });
+    }
+
+    // Appends plain text that starts at startOffset of the English text, with a <br> at each line break inside it.
+    function appendTextWithLineBreaks(parent, value, startOffset, lineBreaks) {
+        let sliceStart = 0;
+        lineBreaks.forEach((lineBreak) => {
+            const relative = lineBreak - startOffset;
+            if (relative < 0 || relative >= value.length) {
+                return;
+            }
+            if (relative > sliceStart) {
+                parent.appendChild(document.createTextNode(value.slice(sliceStart, relative)));
+            }
+            parent.appendChild(document.createElement("br"));
+            sliceStart = relative;
+        });
+        if (sliceStart < value.length) {
+            parent.appendChild(document.createTextNode(value.slice(sliceStart)));
+        }
+    }
+
     function resolveLocalTextPayload(text) {
         if (!text.text_path || !text.text_path.startsWith(localTextPrefix)) {
             return text;
@@ -191,6 +218,7 @@
             english_content: parsed.english_content,
             korean_content: parsed.korean_content,
             line_pairs: parsed.line_pairs,
+            line_breaks: parsed.line_breaks,
             parent_dir_path: localText.parent_path || "",
         };
     }
@@ -848,6 +876,7 @@
                     textPath: state.text.text_path,
                     text: englishText,
                     sentences: getEnglishLineBoundaries(state.text.line_pairs || [], englishText),
+                    lineBreaks: state.text.line_breaks || [],
                     onSentenceChange: highlightKoreanSentence,
                 });
                 if (koreanText) {
@@ -1021,7 +1050,9 @@
                 cursor.style.transform = "translate3d(0, 0, 0)";
 
                 const textFragment = document.createDocumentFragment();
-                englishText.split("").forEach((char) => {
+                const lineBreaks = state.text.line_breaks || [];
+                englishText.split("").forEach((char, index) => {
+                    appendLineBreaks(textFragment, lineBreaks, index);
                     const span = document.createElement("span");
                     span.textContent = char;
                     textFragment.appendChild(span);
@@ -1690,6 +1721,7 @@
 
                 function renderText() {
                     textDisplay.innerHTML = "";
+                    const lineBreaks = state.text.line_breaks || [];
                     const blankRegex = /\*\*(.*?)\*\*/g;
                     let match;
                     let lastIndex = 0;
@@ -1698,7 +1730,7 @@
                     while ((match = blankRegex.exec(originalTextContent)) !== null) {
                         const precedingText = originalTextContent.substring(lastIndex, match.index);
                         if (precedingText) {
-                            textDisplay.appendChild(document.createTextNode(precedingText));
+                            appendTextWithLineBreaks(textDisplay, precedingText, plainTextCursor, lineBreaks);
                             plainTextCursor += precedingText.length;
                         }
 
@@ -1723,6 +1755,7 @@
 
                         wrapper.appendChild(input);
                         wrapper.appendChild(previewSpan);
+                        appendLineBreaks(textDisplay, lineBreaks, plainTextCursor);
                         textDisplay.appendChild(wrapper);
                         blanks.push(input);
 
@@ -1731,7 +1764,7 @@
                     }
 
                     if (lastIndex < originalTextContent.length) {
-                        textDisplay.appendChild(document.createTextNode(originalTextContent.substring(lastIndex)));
+                        appendTextWithLineBreaks(textDisplay, originalTextContent.substring(lastIndex), plainTextCursor, lineBreaks);
                     }
                 }
 

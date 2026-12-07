@@ -8,6 +8,7 @@ APP_ROOT = Path(__file__).resolve().parent
 TEXTS_BASE_DIR = (APP_ROOT / "texts").resolve()
 HANGUL_RANGE = ("가", "힣")
 LOCAL_TEXT_PREFIX = "__local__/"
+LINE_BREAK_MARK = "\\n"
 
 logger = logging.getLogger(__name__)
 
@@ -82,13 +83,37 @@ def contains_hangul(text: str) -> bool:
     return any(HANGUL_RANGE[0] <= char <= HANGUL_RANGE[1] for char in text)
 
 
-def parse_alternating_line_format(raw_text: str) -> dict[str, str | list[dict[str, str]]] | None:
+def js_length(text: str) -> int:
+    # Break offsets index JavaScript strings, which count UTF-16 code units.
+    return len(text.encode("utf-16-le")) // 2
+
+
+def strip_line_breaks(lines: list[str]) -> tuple[list[str], list[int]]:
+    """Removes literal \\n marks; returns the lines and the break offsets in the joined text without **."""
+    cleaned = []
+    breaks = []
+    offset = 0
+    for line in lines:
+        parts = line.split(LINE_BREAK_MARK)
+        clean = "".join(parts).strip()
+        plain_length = js_length(clean.replace("**", ""))
+        position = 0
+        for part in parts[:-1]:
+            position += js_length(part.replace("**", ""))
+            breaks.append(offset + min(position, plain_length))
+        cleaned.append(clean)
+        offset += plain_length + 1
+    # A break at the very start or end of the text shows nothing.
+    return cleaned, [position for position in breaks if 0 < position < offset - 1]
+
+
+def parse_alternating_line_format(raw_text: str) -> dict[str, object] | None:
     lines = [line.strip() for line in raw_text.replace("﻿", "").splitlines() if line.strip()]
     if len(lines) < 2 or len(lines) % 2 != 0:
         return None
 
-    english_lines = lines[0::2]
-    korean_lines = lines[1::2]
+    english_lines, line_breaks = strip_line_breaks(lines[0::2])
+    korean_lines = [line.replace(LINE_BREAK_MARK, "").strip() for line in lines[1::2]]
     if not english_lines or not korean_lines:
         return None
 
@@ -105,20 +130,22 @@ def parse_alternating_line_format(raw_text: str) -> dict[str, str | list[dict[st
         "english_content": "\n".join(english_lines),
         "korean_content": "\n".join(korean_lines),
         "line_pairs": line_pairs,
+        "line_breaks": line_breaks,
     }
 
 
-def parse_text_content(raw_text: str) -> dict[str, str | list[dict[str, str]]]:
+def parse_text_content(raw_text: str) -> dict[str, object]:
     normalized = raw_text.replace("﻿", "").strip()
     alternating = parse_alternating_line_format(normalized)
     if alternating is not None:
         return alternating
 
-    english_lines = [line.strip() for line in normalized.splitlines() if line.strip()]
+    english_lines, line_breaks = strip_line_breaks([line.strip() for line in normalized.splitlines() if line.strip()])
     return {
         "english_content": "\n".join(english_lines),
         "korean_content": "",
         "line_pairs": [],
+        "line_breaks": line_breaks,
     }
 
 
@@ -163,6 +190,7 @@ def load_text_payload_from_file(text_path: str, signature: tuple[int, int]) -> d
         "english_content": parsed_content["english_content"],
         "korean_content": parsed_content["korean_content"],
         "line_pairs": parsed_content["line_pairs"],
+        "line_breaks": parsed_content["line_breaks"],
         "parent_dir_path": normalize_relative(parent_dir),
     }
 
@@ -209,6 +237,7 @@ def build_text_payload(text_path: str) -> dict[str, object]:
             "english_content": "",
             "korean_content": "",
             "line_pairs": [],
+            "line_breaks": [],
             "previous_text_path": None,
             "next_text_path": None,
             "parent_dir_path": path.parent.as_posix() if path.parent.as_posix() != "." else "",

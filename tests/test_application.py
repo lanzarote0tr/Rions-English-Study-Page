@@ -74,6 +74,15 @@ class ApplicationContractTests(unittest.TestCase):
                 self.assertTrue(all(pair["korean"] for pair in line_pairs))
                 self.assertEqual(parsed["english_content"].count("**") % 2, 0)
 
+    def test_literal_line_break_marks_become_offsets_in_the_plain_english_text(self) -> None:
+        parsed = parse_text_content("01. **One**.\\n\n하나.\\n\nTwo. \\nThree.\\n\n둘 셋.\n")
+
+        self.assertEqual(parsed["english_content"], "01. **One**.\nTwo. Three.")
+        self.assertEqual(parsed["line_pairs"][0]["korean"], "하나.")
+        self.assertEqual(parsed["line_pairs"][1]["english"], "Two. Three.")
+        # After line one and before "Three"; the mark at the very end is dropped.
+        self.assertEqual(parsed["line_breaks"], [8, 14])
+
     def test_next_text_link_sees_a_sibling_added_later(self) -> None:
         with tempfile.TemporaryDirectory() as directory, mock.patch("content.TEXTS_BASE_DIR", Path(directory).resolve()):
             base = Path(directory).resolve()
